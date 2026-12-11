@@ -1,0 +1,174 @@
+
+firstpr/
+├── README.md                    # M9  pitch, demo GIF, metrics table, how to run
+├── PROJECT.md                   # M0  locked design + milestone status (paste into new chats)
+├── LICENSE
+├── .gitignore                   # M0  includes .env, data/, models/, .venv
+├── .env.example                 # M0  variable names only, never real secrets
+├── pyproject.toml               # M0  Python deps and tool config (ruff, pytest)
+├── Makefile                     # M1  shortcuts: make crawl, make train, make test
+├── docker-compose.yml           # M1  Postgres, Redis, Qdrant (+ api, worker later)
+│
+├── docs/
+│   ├── architecture.md          # M9  diagrams from our design
+│   ├── decisions.md             # M0+ short log: "why LightGBM, why time-split"
+│   ├── labeling_guide.md        # M3  exact rules for ghost / not-ghost labels
+│   └── eval_report.md           # M9  results, ablations, honest failures
+│
+├── configs/
+│   ├── pipeline.yaml            # M2  thresholds, funnel sizes, crawl queries
+│   ├── models.yaml              # M4  hyperparameters, feature lists
+│   └── rag.yaml                 # M7  chunk size, top-k, rerank cutoff, thresholds
+│
+├── data/                        # gitignored, never commit
+│   ├── raw/                     # GH Archive dumps, raw API responses
+│   ├── processed/               # feature tables (parquet)
+│   ├── labels/                  # ghost labels + hand-labeled sample
+│   └── eval/                    # M7  RAG eval questions (this one can be committed)
+│
+├── models/                      # gitignored; trained artifacts (or tracked via MLflow)
+│
+├── notebooks/                   # exploration only, never production logic
+│   ├── 01_explore_issues.ipynb  # M1
+│   ├── 02_label_quality.ipynb   # M3
+│   └── 03_error_analysis.ipynb  # M4-M5
+│
+├── scripts/                     # thin command-line entry points
+│   ├── hello.py                 # M0
+│   ├── crawl.py                 # M1
+│   ├── build_labels.py          # M3
+│   ├── train_ghost.py           # M4
+│   ├── train_ranker.py          # M5
+│   ├── run_nightly.py           # M6
+│   └── eval_rag.py              # M7
+│
+├── src/firstpr/                 # the actual Python package
+│   ├── __init__.py
+│   ├── config.py                # M0  loads .env + YAML, one place for settings
+│   ├── logging.py               # M1
+│   │
+│   ├── db/
+│   │   ├── schema.sql           # M1  tables: repos, issues, comments, users, picks, feedback
+│   │   ├── migrations/          # M1  versioned schema changes (Alembic)
+│   │   ├── session.py           # M1
+│   │   └── queries.py           # M1  reusable SQL
+│   │
+│   ├── ingestion/               # STAGE 1-2: get and clean data
+│   │   ├── github_client.py     # M1  GraphQL client, rate-limit handling, retries
+│   │   ├── crawler.py           # M1  pagination, resumable, idempotent
+│   │   ├── gharchive.py         # M3  historical event loader (training data)
+│   │   ├── normalize.py         # M2  clean text, strip templates/bots
+│   │   └── dedupe.py            # M2  near-duplicate detection
+│   │
+│   ├── filtering/               # STAGE 3: hard rules
+│   │   └── rules.py             # M2  archived, assigned, linked-PR, locked
+│   │
+│   ├── features/                # STAGE 4: turn raw data into model inputs
+│   │   ├── issue_features.py    # M3  age, comment count, claim phrases, labels
+│   │   ├── repo_features.py     # M3  maintainer reply latency, merge rate, activity
+│   │   ├── user_features.py     # M3  languages, experience, past PR types
+│   │   ├── text_embeddings.py   # M3  sentence-transformers wrapper + caching
+│   │   └── builder.py           # M3  assembles the final feature table
+│   │
+│   ├── labeling/                # training labels
+│   │   ├── ghost_labels.py      # M3  weak labeling rules
+│   │   └── outcome_labels.py    # M3  "first-timer merged PR" positives
+│   │
+│   ├── models/                  # STAGE 5-7: ML and DL
+│   │   ├── baselines.py         # M2  random, newest, GFI-label
+│   │   ├── ghost_classifier.py  # M4  LightGBM
+│   │   ├── responsiveness.py    # M5  per-repo response/merge model
+│   │   ├── difficulty.py        # M5+ difficulty estimator
+│   │   ├── two_tower.py         # M5+ PyTorch retrieval model (stretch)
+│   │   ├── ranker.py            # M5  LightGBM LambdaRank
+│   │   ├── explain.py           # M5  SHAP explanations
+│   │   └── registry.py          # M4  save/load models + MLflow logging
+│   │
+│   ├── evaluation/              # how we prove it works
+│   │   ├── splits.py            # M3  TIME-based splits (no leakage)
+│   │   ├── ranking_metrics.py   # M5  NDCG@k, Precision@k, MRR
+│   │   ├── classifier_metrics.py# M4  PR-AUC, precision/recall
+│   │   └── rag_metrics.py       # M7  recall@k, faithfulness, citation validity, abstention
+│   │
+│   ├── llm/                     # LLM layer, provider-swappable
+│   │   ├── base.py              # M6  LLM interface
+│   │   ├── providers/
+│   │   │   ├── claude.py        # M6
+│   │   │   ├── gemini.py        # M6  free-tier option
+│   │   │   └── ollama.py        # M6  local option
+│   │   ├── prompts/             # prompts as files, versioned in git
+│   │   │   ├── pick_explainer.md    # M6
+│   │   │   ├── repo_brief.md        # M7
+│   │   │   └── query_rewrite.md     # M7
+│   │   └── schemas.py           # M6  expected JSON output shapes
+│   │
+│   ├── rag/                     # STAGE: repo brief (RAG ladder V0 → V6)
+│   │   ├── repo_loader.py       # M7a clone + filter files
+│   │   ├── chunker.py           # M7a tree-sitter code chunking
+│   │   ├── indexer.py           # M7a embeddings -> Qdrant + BM25
+│   │   ├── retrievers.py        # M7a vector, BM25, hybrid
+│   │   ├── reranker.py          # M7a cross-encoder
+│   │   ├── thresholds.py        # M7b confidence rules
+│   │   ├── generator.py         # M7b strict-prompt generation
+│   │   ├── router.py            # M7b fallback routing
+│   │   └── verifier.py          # M7b file/line/command existence checks
+│   │
+│   ├── pipeline/
+│   │   ├── nightly.py           # M6  crawl -> filter -> features -> score -> rank -> pick
+│   │   └── scheduler.py         # M6  cron/Prefect entry
+│   │
+│   ├── api/                     # FastAPI backend
+│   │   ├── main.py              # M6
+│   │   ├── deps.py              # M6  auth, db session
+│   │   ├── auth_github.py       # M6  OAuth
+│   │   └── routes/
+│   │       ├── picks.py         # M6  GET /picks
+│   │       ├── metrics.py       # M6  GET /metrics
+│   │       ├── briefs.py        # M7  POST /briefs (starts index job)
+│   │       ├── pipeline_board.py# M8  user's tracking board
+│   │       └── coach.py         # M8  streaming chat
+│   │
+│   ├── workers/
+│   │   ├── celery_app.py        # M7a
+│   │   └── tasks.py             # M7a  index_repo, build_brief
+│   │
+│   ├── bot/
+│   │   └── telegram_bot.py      # M8  morning nudge
+│   │
+│   ├── security/
+│   │   ├── sanitize.py          # M7b treat issue/repo text as data; injection defenses
+│   │   └── sandbox.py           # M8  Docker runner for tests (stretch)
+│   │
+│   └── agent/                   # V2: loop engineering (empty until the next version)
+│       ├── loop.py              # plan -> act -> observe -> stop
+│       ├── tools/               # search_code, read_file, grep, run_tests, search_prs
+│       ├── state.py
+│       ├── guardrails.py        # step/token budgets, loop detection
+│       └── trace.py             # logging trajectories
+│
+├── web/                         # M6  Next.js frontend
+│   ├── package.json
+│   ├── app/
+│   │   ├── page.tsx             # landing + live stats
+│   │   ├── onboarding/
+│   │   ├── picks/               # today's 3 issues
+│   │   ├── issues/[id]/         # repo brief page
+│   │   ├── board/               # M8  pipeline kanban
+│   │   ├── transparency/        # SHAP: why this was ranked
+│   │   └── metrics/             # eval dashboard
+│   ├── components/
+│   └── lib/                     # API client, auth
+│
+├── tests/
+│   ├── unit/                    # rules, features, chunker, verifier, dedupe
+│   ├── integration/             # crawler (with recorded responses), pipeline
+│   ├── fixtures/                # small saved GitHub responses, sample repos
+│   └── conftest.py
+│
+├── infra/
+│   ├── Dockerfile.api
+│   ├── Dockerfile.worker
+│   └── deploy.md                # M9  Railway/Render/Vercel steps
+│
+└── .github/workflows/
+    └── ci.yml                   # M2+ lint + tests on every push
