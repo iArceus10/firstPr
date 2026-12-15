@@ -8,4 +8,55 @@ CREATE TABLE IF NOT EXISTS repos (
     pushed_at TIMESTAMPTZ,
     first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
-)
+);
+
+CREATE TABLE IF NOT EXISTS issues (
+    id                  BIGINT PRIMARY KEY,
+    node_id             TEXT NOT NULL UNIQUE,
+    repo_id             BIGINT NOT NULL REFERENCES repos(id),
+    number              INTEGER NOT NULL,
+    title               TEXT NOT NULL,
+    body                TEXT,
+    state               TEXT NOT NULL CHECK (state IN ('OPEN', 'CLOSED')),
+    locked              BOOLEAN NOT NULL DEFAULT FALSE,
+    author_login        TEXT,
+    author_association  TEXT,
+    created_at          TIMESTAMPTZ NOT NULL,
+    updated_at          TIMESTAMPTZ NOT NULL,
+    closed_at           TIMESTAMPTZ,
+    comment_count       INTEGER NOT NULL DEFAULT 0,
+    assignee_count      INTEGER NOT NULL DEFAULT 0,
+    labels              TEXT[] NOT NULL DEFAULT '{}',
+    first_seen_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (repo_id, number)
+);
+
+CREATE TABLE IF NOT EXISTS comments (
+    id BIGINT PRIMARY KEY,
+    node_id TEXT NOT NULL UNIQUE,
+    issue_id BIGINT NOT NULL REFERENCES issues(id),
+    author_login TEXT,
+    author_type TEXT,
+    author_association TEXT,
+    body TEXT,
+    created_at TIMESTAMPTZ NOT NULL,
+    first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS comments_issue_idx ON comments (issue_id, created_at);
+
+CREATE TABLE IF NOT EXISTS issue_snapshots (
+    issue_id BIGINT NOT NULL REFERENCES issues(id),
+    observed_at TIMESTAMPTZ NOT NULL,
+    state TEXT NOT NULL,
+    comment_count INTEGER NOT NULL, 
+    assignee_count INTEGER NOT NULL,
+    linked_pr_count INTEGER, 
+    open_pr_count INTEGER,
+    labels TEXT[] NOT NULL DEFAULT '{}',
+    PRIMARY KEY (issue_id, observed_at) 
+
+);
+
+
