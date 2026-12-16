@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from firstpr.ingestion.github_client import run_query
 
 SEARCH="""
@@ -51,3 +52,30 @@ def iter_issues(q: str, max_pages: int=40):
         if not page["pageInfo"]["hasNextPage"]:
             break
         after = page["pageInfo"]["endCursor"]
+
+COUNT="""
+query($q:String!) {
+  search(query: $q,type: ISSUE, first:1) { issueCount }
+}
+"""
+
+def count_issues(q: str) -> int:
+    return run_query(COUNT, {"q":q})["search"]["issueCount"]
+
+def _fmt(t:datetime) -> str:
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+def slice_queries(base_q: str, start: datetime, end: datetime, limit:int=1000):
+    q=f"{base_q} created:{_fmt(start)}..{_fmt(end)}"
+    n=count_issues(q)
+    if n==0:
+        return
+    if n<=limit or (end-start)<=timedelta(minutes=1):
+        yield q,n
+        return
+    mid=start + ((end-start)/2)
+    yield from slice_queries(base_q, start,mid,limit)
+    yield from slice_queries(base_q,mid,end,limit)
+
+
+

@@ -1,5 +1,12 @@
-from firstpr.ingestion.crawler import iter_issues
+from datetime import datetime, timezone
+from firstpr.ingestion.crawler import slice_queries
 
-q = 'label:"good first issue" is:issue state:open created:2026-12-01..2026-12-07'
-count = sum(1 for _ in iter_issues(q))
-print("fetched:", count)
+base = 'label:"good first issue" is:issue state:open'
+start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+end = datetime(2026, 12, 2, tzinfo=timezone.utc)
+
+total = 0
+for q, n in slice_queries(base, start, end):
+    print(n, q)
+    total += n
+print("slices total:", total)
