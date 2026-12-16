@@ -42,3 +42,12 @@ query($q: String!, $after:String) {
 
 def fetch_page(q: str, after: str | None = None) -> dict:
     return run_query(SEARCH, {"q":q, "after":after})["search"]
+
+def iter_issues(q: str, max_pages: int=40):
+    after = None
+    for _ in range(max_pages):
+        page=fetch_page(q,after)
+        yield from page["nodes"]
+        if not page["pageInfo"]["hasNextPage"]:
+            break
+        after = page["pageInfo"]["endCursor"]
