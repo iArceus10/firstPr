@@ -118,10 +118,17 @@ stargazer_count, pushed_at, is_archived, primary_language, and full_name (upon r
 
 - when remaining hits 0, the client should sleep until resetAt and then continue. It should not crash and should not keep hammering the API. Network blips and GitHub 502s should be retried with growing waits (1s, 2s, 4s...), which is called exponential backoff.
 
-$ python test_client.py 
-x-ratelimit-limit 5000
-x-ratelimit-remaining 4998
-x-ratelimit-reset 1797367737
-x-ratelimit-resource graphql
-x-ratelimit-used 2
-(.venv) 
+ Headers exist, so we don't need rateLimit { } in every query. x-ratelimit-reset is a Unix timestamp, as I expected.
+The sleep logic works. It computed about an hour from the reset time, and you stopped it correctly.
+Hint for the 1000-result question: slice the search by created:START..END date ranges until each slice has fewer than 1000 results. The search response includes issueCount, which tells you whether a slice is too big.
+a list holds all 1000 issues in memory before you can use any of them. A generator hands them over one at a time, so we can write each page to the database as it arrives and stop early. therefore iter_issues uses yield instead of building and returning a list..
+
+
+yield: a list holds all 1000 issues (with bodies) in memory before you can store any of them. A generator lets us write each page to the DB as it arrives.
+Smarter use of 5000 points: we don't need every issue. Cap issues per repo (so event repos don't dominate), vary the slices (languages, ages), and re-observe the same issues over days. Re-observation is what gives us outcome labels. Bulk history comes from GH Archive at M3.
+
+linked_pr_count is capped at 5 because we asked for first: 5. A note for decisions.md: it undercounts crowded issues.
+
+A local Windows Postgres owned port 5432, so Python was connecting to the wrong database. earlier docker compose exec commands worked because they run inside the container.
+
+Counting cost:  remaining points went 4965 → 4961 across the crawl test and one test_client.py call. So slicing used only a few points, and counting is cheap. Page fetches are still unmeasured.
