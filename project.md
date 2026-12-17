@@ -132,3 +132,28 @@ linked_pr_count is capped at 5 because we asked for first: 5. A note for decisio
 A local Windows Postgres owned port 5432, so Python was connecting to the wrong database. earlier docker compose exec commands worked because they run inside the container.
 
 Counting cost:  remaining points went 4965 → 4961 across the crawl test and one test_client.py call. So slicing used only a few points, and counting is cheap. Page fetches are still unmeasured.
+
+Cost per page is about 1 point. Remaining went 4992 → 4986 across the run, which includes the cheap count queries and the measuring query itself. This is my estimate from the numbers, so we'll re-measure after the next change.
+  
+  and
+  
+The slice count moved from 516 to 511. Issues were closed or relabeled between runs. The data changes under the crawler, which is why snapshots exist.
+
+Before: 7 runs in issue_snapshots (and notice 2026-12-16 19:23:11.15079+00 | 50 was already an earlier interrupted run).
+
+During: Hit Ctrl+C (KeyboardInterrupt) mid-flight on page 3 right after stored so far: 50.
+
+After: A new row appeared at the bottom—2026-12-17 08:25:05.696418+00 | 50—confirming the 2 committed pages (50 snapshots) survived the crash while the interrupted 3rd page was cleanly discarded.
+
+
+open question: should a repo that has 200 "good first issue"s count the same as a repo with 2? (Hint: think about what the ranker could learn from a repo that mass-labels everything.)
+no, they shouldn't count the same. A repo with 200 "good first issue" labels is often mass-labeling or automated (earlier we saw labels like agent:review, which suggests this). Useful features are the repo's GFI count and the fraction of its open issues labeled GFI, and we should cap issues per repo when sampling training data.
+
+Cost: the whole run went from 5000 to 4995, so about 5 points for 4 pages plus the count queries. Adding comments didn't make pages expensive.
+
+The suspicious comments we found earlier ("Reviewed against the current rules...") came from OWNER and CONTRIBUTOR accounts, and those are typed User. My hypothesis is that automation running under a personal token looks like a human to GitHub, so author_type alone won't catch it. We'll need text-pattern features too (repeated near-identical comments, commands like /claim). will add that to docs/decisions.md.
+
+
+Open question for it: if we want ~10k issues but at most 3 per repo, where in the code would I enforce that limit? (Hint: before storing, or after?)
+-> 
+enforce it when building the training set (an SQL query at M3), not while crawling. The cap is a modeling decision we may change, and raw data lets us change it without recrawling.
