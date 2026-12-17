@@ -22,7 +22,18 @@ query($q: String!, $after:String) {
         authorAssociation
         labels(first: 20) { nodes { name } }
         assignees { totalCount }
-        comments { totalCount }
+        comments(last:10) {
+          totalCount
+          nodes {
+            id
+            databaseId
+            body
+            createdAt
+            authorAssociation
+            author { login __typename }
+          }
+           
+        }
         closedByPullRequestsReferences(first: 5) {
           nodes { number state merged }
         }

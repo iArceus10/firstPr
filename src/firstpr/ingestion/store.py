@@ -33,6 +33,12 @@ VALUES (%(id)s, %(observed_at)s, %(state)s, %(comments)s, %(assignees)s,%(linked
 ON CONFLICT (issue_id,observed_at) DO NOTHING
 """
 
+UPSERT_COMMENT="""
+INSERT INTO comments (id, node_id, issue_id, author_login, author_type, author_association, body,created_at)
+VALUES (%(id)s,%(node_id)s,%(issue_id)s,%(author)s,%(author_type)s,%(assoc)s,%(body)s,%(created)s)
+ON CONFLICT (id) DO NOTHING
+"""
+
 def store_issue(conn, n: dict, observed_at) -> None:
     r = n["repository"]
     prs = n["closedByPullRequestsReferences"]["nodes"]
@@ -52,6 +58,13 @@ def store_issue(conn, n: dict, observed_at) -> None:
         "comments": n["comments"]["totalCount"], "assignees": n["assignees"]["totalCount"],
         "labels": labels,
     })
+    for c in n["comments"]["nodes"]:
+        a=c["author"] or {}
+        conn.execute(UPSERT_COMMENT, {
+            "id": c["databaseId"],"node_id":c["id"], "issue_id":n["databaseId"],
+            "author":a.get("login"),"author_type":a.get("__typename"),
+            "assoc":c["authorAssociation"],"body":c["body"],"created":c["createdAt"],
+        })
     conn.execute(INSERT_SNAPSHOT, {
         "id": n["databaseId"], "observed_at": observed_at, "state": n["state"],
         "comments": n["comments"]["totalCount"], "assignees": n["assignees"]["totalCount"],
