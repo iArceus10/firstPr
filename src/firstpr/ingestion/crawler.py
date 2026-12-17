@@ -78,4 +78,13 @@ def slice_queries(base_q: str, start: datetime, end: datetime, limit:int=1000):
     yield from slice_queries(base_q,mid,end,limit)
 
 
+def iter_pages(q:str,max_pages:int=40):
+    after=None
+    for _ in range(max_pages):
+        page=fetch_page(q,after)
+        yield page["nodes"]
+        if not page["pageInfo"]["hasNextPage"]:
+            break
+        after = page["pageInfo"]["endCursor"]
+
 
