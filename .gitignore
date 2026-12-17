@@ -9,3 +9,4 @@ data/*
 models/*
 .DS_Store
 !data/eval/
+*.egg-info/
