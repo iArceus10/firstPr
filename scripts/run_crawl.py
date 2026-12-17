@@ -1,8 +1,10 @@
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from firstpr.ingestion.run import crawl
 
 base = 'label:"good first issue" is:issue state:open'
-start = datetime(2026, 12, 1, tzinfo=timezone.utc)
-end = datetime(2026, 12, 2, tzinfo=timezone.utc)
+days = ["2026-12-10", "2026-09-10", "2026-03-10", "2025-12-10", "2024-12-10"]
 
-print("total:", crawl(base, start, end, max_issues=100))
+for d in days:
+    start = datetime.fromisoformat(d).replace(tzinfo=timezone.utc)
+    end = start + timedelta(days=1)
+    print(d, "->", crawl(base, start, end, max_issues=300))
