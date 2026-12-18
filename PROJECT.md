@@ -6,39 +6,116 @@ Rank open GitHub issues by P(merged PR by this person), deliver top 3, help fini
 ## Core equation
 P(merged) = P(available) x P(maintainers merge) x P(user can solve)
 
-## Locked decisions
-- Python, Postgres, LightGBM, PyTorch (stretch), sentence-transformers, Qdrant, FastAPI, Next.js
-- Time-based train/test splits only
-- LLM behind a provider interface (Claude / Gemini / Ollama)
-- RAG ladder V0-V6, ablation-measured; agent loop is v2
+----
 
-1. Primary key: databaseId as a BIGINT, and also store the text id in a UNIQUE column. The numeric ID is compact and matches the IDs in GH Archive (our training data), so we can join the two later. The text ID is what GraphQL needs for lookups. We saw IDs above 2.1 billion, so it has to be BIGINT, not INTEGER. I believe these IDs are unique across all of GitHub, but verify that in the docs.
-2. Duplicates: make the crawler idempotent with an upsert (INSERT ... ON CONFLICT (id) DO UPDATE). Running it twice gives the same result as once. For history, add a separate append-only snapshot table with an observed_at timestamp, so overwriting the current row never loses the past.
+> Read this first, then `docs/decisions.md` (the "why"), then `src/firstpr/db/schema.sql`.
+> Last updated: end of M2.
+
+## Goal
+Rank open GitHub issues by P(this person gets a merged PR), deliver the top 3, then help finish the PR.
+
+**Core equation:** P(merged) = P(available) × P(maintainers respond and merge) × P(this person can solve it)
+
+| Factor | Component |
+|---|---|
+| Available? | Ghost classifier (LightGBM) |
+| Merged? | Repo responsiveness model (LightGBM) |
+| Solvable? | Difficulty model + two-tower (stretch) |
+
+Funnel: crawl → hard rules → features → ML scoring → rank → LLM explains top 3 → web app / Telegram. RAG (repo brief) happens only *after* the user picks an issue. Agent loop is v2.
+
+## How we work (protocol)
+- The learner types every line. Never dump whole files: small chunks only.
+- Every code block gives: exact file path, one-line purpose, exact terminal commands, then next steps.
+- Hints come with open questions. Answers stay brief. No repeated explanations.
+- One working step = one commit. One branch per milestone (`mN-name`), merge to `main` when the exit test passes, tag `mN-done`.
+- Run, predict, break on purpose, then commit. Paste real errors, not descriptions.
+- Flag anything unverified as unverified.
+
+## Stack
+Python 3.11, Postgres 16 (Docker, **host port 5433**), httpx, psycopg3, pytest, LightGBM, PyTorch (stretch), sentence-transformers, Qdrant, FastAPI, Next.js, LLM behind a provider interface (Claude / Gemini / Ollama). Claude API is not free, so the LLM layer stays swappable.
 
 ## Milestones
-- [ ] M0 hello GitHub: Done
-
-- [ ] M1 crawler + schema:
-
-assignees: 0 does not mean available (informal claims are common)
-Many /claim comments don't mean claimed by you
-closedByPullRequestsReferences catches linked PRs, and the timeline misses them
-Some comments look automated, which would break "recent activity" features (author type still unchecked)
-Our samples were biased toward fresh issues, so the crawler needs varied queries
-Store raw data, so we can change our minds about noise later
-
-- [ ] M2 rules + baselines
-- [ ] M3 labels + features
+- [x] M0 hello GitHub (`m0-done`)
+- [x] M1 crawler + schema (`m1-done`)
+- [x] M2 rules + baselines (`m2-done`; 7 tests pass)
+- [ ] **M3 labels + features** (next)
 - [ ] M4 ghost classifier
 - [ ] M5 ranker
 - [ ] M6 API + web app + LLM top-3
-- [ ] M7a RAG V0-V2
-- [ ] M7b RAG V3-V6
-- [ ] M8 board + Telegram
-- [ ] M9 eval + demo
+- [ ] M7a RAG V0-V2 (basic, hybrid, reranker)
+- [ ] M7b RAG V3-V6 (threshold, strict prompt, fallback routing, verifier)
+- [ ] M8 pipeline board + Telegram
+- [ ] M9 eval, polish, demo
 
-## Current status
-\M0 done
+## Current state
+**Data (Postgres):** 1,162 issues, 603 repos, 1,152 comments, 1,674 snapshots, created over ~2 years. All came from `label:"good first issue" is:issue state:open` searches. Older issues (>90 days) average 2.5 comments and 22% have assignees; newer ones 0.4 and 11%.
+
+**Tables:** `repos`, `issues`, `comments`, `issue_snapshots` (see `schema.sql`).
+
+**Code that works:**
+- `ingestion/github_client.py`: GraphQL client, retries with backoff, sleeps when rate limit is low
+- `ingestion/crawler.py`: search, pagination, date-slicing past the 1000-result cap
+- `ingestion/store.py`: upserts repos, issues, last 10 comments, and a snapshot per issue
+- `ingestion/run.py`: crawl loop, commits per page
+- `filtering/rules.py` + `load.py`: hard rejects on the latest snapshot (972 of 1,162 pass)
+- `models/baselines.py`: `random_pick`, `newest`, `fewest_claims`
+- `tests/unit/test_rules.py`: 7 tests
+
+**Repo layout (actual):**
+```
+firstpr/
+  PROJECT.md  README.md  docker-compose.yml  pyproject.toml  .env  .env.example  .gitignore
+  docs/decisions.md
+  scripts/   run_crawl.py apply_rules.py show_baselines.py + exploration/test scripts
+  src/firstpr/
+    db/          schema.sql session.py
+    ingestion/   github_client.py crawler.py store.py run.py
+    filtering/   rules.py load.py
+    models/      baselines.py
+  tests/unit/    test_rules.py
+```
+
+## Everyday commands
+```bash
+docker compose up -d                                          # start Postgres
+docker compose exec db psql -U firstpr -d firstpr -c "SQL"    # query the DB
+docker compose exec -T db psql -U firstpr -d firstpr < src/firstpr/db/schema.sql   # apply schema
+python scripts/run_crawl.py       # crawl more (edit dates/caps in the script)
+python scripts/apply_rules.py     # rejection counts
+pytest -q
+```
+Python scripts connect via `DATABASE_URL` in `.env` (port 5433).
+
+## Next: M3 (labels + features)
+Plan, in order:
+1. Write `docs/labeling_guide.md`: exact definitions of "ghost" and "good outcome", **using only outcomes, never the features** (avoid label leakage).
+2. Hand-label ~50 issues as available / not available / unsure as a sanity set.
+3. Build an outcome source: our crawl only sees *open* issues, so it can't observe closures. Options: recrawl known issues **by id** over time, and/or load GH Archive history.
+4. Feature builder: issue, repo, comment-pattern features (see decisions.md).
+5. Time-based splits and a per-repo cap (SQL), no random splits.
+6. Score the three baselines against labels. This was deferred from M2.
+
+**Starting question for M3:** what concrete, observable outcome defines a ghost without referencing any feature we'll feed the model?
+
+## Open questions and unverified claims
+- [ ] Are `databaseId`s unique across all of GitHub (issues, comments)? Verify in docs. We assumed yes.
+- [ ] What exactly does `closedByPullRequestsReferences` cover (closing keywords, sidebar links, both)? Check docs. We cap it at 5 PRs per issue.
+- [ ] March crawl: 190 fetched, 189 stored. Probably a `null` search node skipped. Unverified.
+- [ ] Do all 14 archived-repo issues also appear locked? (16 locked, only 2 counted because archived is checked first.) Check with SQL.
+- [ ] `author_type = Bot` returned 0 rows (44 comments). Automation under personal tokens probably shows as `User`. Need text-pattern features.
+- [ ] Is `CONTRIBUTOR` sometimes a hidden maintainer (private org members)? Hypothesis only.
+- [ ] `fewest_claims` has no tie-breaker, and `newest` and `fewest_claims` returned identical top 3 (probably many 0/0 ties resolved by load order). Add a deterministic tie-break before scoring baselines.
+- [ ] `issues.author_association` is stored but we haven't checked it's populated.
+- [ ] GitHub secondary rate limits (burst protection) are not handled yet.
+- [ ] Per-page cost estimated at about 1 point from small samples. Re-measure on bigger crawls.
+- [ ] `closed` issues never appear in our data (state:open searches). Needed for outcome labels.
+
+## Known data biases
+- Each crawl slice took the first 300 results in GitHub's default order, not a random sample.
+- Event repos (e.g. `opencodeiiita/*`) with bursts of `/claim` comments are over-represented in early samples.
+- Sample is only "good first issue"-labeled issues, so the GFI-label baseline is degenerate (replaced by `fewest_claims`).
+- Per-repo cap (planned: 3) is enforced at training-set build time, not crawl time.
 
 
 ## Open questions / notes
@@ -157,3 +234,61 @@ The suspicious comments we found earlier ("Reviewed against the current rules...
 Open question for it: if we want ~10k issues but at most 3 per repo, where in the code would I enforce that limit? (Hint: before storing, or after?)
 -> 
 enforce it when building the training set (an SQL query at M3), not while crawling. The cap is a modeling decision we may change, and raw data lets us change it without recrawling.
+
+
+every issue we have is from the last few weeks. Ghosts are mostly old issues, and a model trained on fresh ones can't learn what stale looks like.
+
+The pipeline works, and more rows are one command away, so blocking on 10k would only delay the learning. We'll run bigger crawls whenever we want.
+
+Dataset: 1,162 issues, 603 repos, 1,152 comments, 1,674 snapshots, spread over 2 years.
+
+For issues older than 90 days, the average comment count is 2.5 versus 0.4 for newer ones, and 22\% have assignees (163 of 746) versus 11\% (46 of 416). That is the ghost-classifier signal we hoped to see, though one sample can't prove causation.
+
+Two small things to remember:
+March shows 190 fetched but 189 stored. My guess is one search result came back null and crawl skipped it, but I haven't verified that.
+Each date slice took the first 300 results in GitHub's default ordering, not a random sample. That's a bias to note in docs/decisions.md.
+
+Open question for it: given the data you just saw, write down three rules you'd use to throw an issue out for certain, and one rule I'd be tempted to add but shouldn't. (Hint for the last: which obvious-looking signal did we already see lie to us?)
+-> Safe rules to throw an issue out: issue is CLOSED, repo is archived, issue is locked, and an open linked PR exists.
+The tempting rule I shouldn't add: "assignee_count = 0 means available" (or "has a /claim comment means taken"). We saw informal claims with zero assignees, and four people typing /claim where only one was assigned.
+
+Hard-reject (certain):
+
+Issue is not OPEN.
+Repo is archived (14 in your data).
+Issue is locked (16).
+Latest snapshot shows an open linked PR (174 were ever seen with one, so the rule must use the latest snapshot only, since those PRs may have closed since).
+
+Don't hard-reject: assignee_count > 0 (209, or 18%). We saw stale assignees on years-old issues, so it becomes a feature the classifier weighs. The same goes for claim comments.
+
+assignees: 0 does not mean available (informal claims are common)
+Many /claim comments don't mean claimed by you
+closedByPullRequestsReferences catches linked PRs, and the timeline misses them
+Some comments look automated, which would break "recent activity" features (author type still unchecked)
+Our samples were biased toward fresh issues, so the crawler needs varied queries
+Store raw data, so we can change our minds about noise later
+
+M2 has started
+LEFT JOIN LATERAL ... LIMIT 1 means "for each issue, take its newest snapshot." The LEFT keeps issues that have no snapshot
+
+
+ps = start a new chat so make project md and decisons thing very clear
+
+
+$ python scripts/apply_rules.py 
+total: 1162
+PASS            972
+open_pr         174
+archived_repo   14
+locked          2
+
+open_pr = 174 equals "ever seen with an open PR" = 174 because all crawls happened within a few days, so no linked PR changed state between snapshots. After weeks of recrawling, "latest" and "ever" will diverge, and the rule already uses the right one (latest).
+Only 2 locked showed, though 16 exist. reject_reason reports the first matching rule, and archived_repo comes before locked. 16 − 2 = 14, which matches the 14 archived rows, so the data is consistent with every archived-repo issue also being locked. I haven't checked this directly.
+PASS is 972 = 1146 − 174, which matches your SQL count minus the open-PR rejects. The rules do what we intended.
+
+Baselines: one change to my plan
+
+All your issues came from a good first issue search, so a "GFI label" baseline would be identical to random. I'm swapping it for a "fewest assignees, then fewest comments" baseline, which is the naive way to guess "unclaimed."
+
+newest and fewest_claims returned identical top 3. Many issues tie at 0 assignees and 0 comments, and fewest_claims has no tie-breaker, so ties fall back to load order. I listed this as an open item. We'll fix it before scoring the baselines.
+Your prediction question went unanswered, and that's fine. The finding above is the answer to "will they overlap?"
