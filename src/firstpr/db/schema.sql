@@ -59,4 +59,24 @@ CREATE TABLE IF NOT EXISTS issue_snapshots (
 
 );
 
+CREATE TABLE IF NOT EXISTS issue_pull_requests (
+    issue_id      BIGINT NOT NULL REFERENCES issues(id),
+    pr_id         BIGINT NOT NULL,
+    pr_number     INTEGER NOT NULL,
+    state         TEXT NOT NULL CHECK (state IN ('OPEN', 'CLOSED', 'MERGED')),
+    merged        BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at    TIMESTAMPTZ,
+    closed_at     TIMESTAMPTZ,
+    merged_at     TIMESTAMPTZ,
+    author_login  TEXT,
+    first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (issue_id, pr_id)
+);
+
+CREATE INDEX IF NOT EXISTS issue_prs_issue_idx ON issue_pull_requests (issue_id);
+
+ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS merged_pr_count INTEGER;
+ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS state_reason TEXT;
+
 
