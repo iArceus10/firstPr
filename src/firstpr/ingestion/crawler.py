@@ -18,6 +18,7 @@ query($q: String!, $after:String) {
         createdAt
         updatedAt
         closedAt
+        stateReason
         author { login }
         authorAssociation
         labels(first: 20) { nodes { name } }
@@ -34,8 +35,18 @@ query($q: String!, $after:String) {
           }
            
         }
-        closedByPullRequestsReferences(first: 5) {
-          nodes { number state merged }
+        closedByPullRequestsReferences(first: 5, includeClosedPrs: true) {
+          nodes {
+            id
+            databaseId
+            number
+            state
+            merged
+            createdAt
+            closedAt
+            mergedAt
+            author { login }
+          }
         }
         repository {
           id
