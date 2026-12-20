@@ -28,8 +28,8 @@ ON CONFLICT (id) DO UPDATE SET
 """
 
 INSERT_SNAPSHOT="""
-INSERT INTO issue_snapshots(issue_id, observed_at, state, comment_count, assignee_count,linked_pr_count, open_pr_count, labels)
-VALUES (%(id)s, %(observed_at)s, %(state)s, %(comments)s, %(assignees)s,%(linked)s, %(open_prs)s, %(labels)s::text[])
+INSERT INTO issue_snapshots(issue_id, observed_at, state, comment_count, assignee_count,linked_pr_count, open_pr_count, merged_pr_count, state_reason, labels)
+VALUES (%(id)s, %(observed_at)s, %(state)s, %(comments)s, %(assignees)s,%(linked)s, %(open_prs)s, %(merged_prs)s, %(reason)s, %(labels)s::text[])
 ON CONFLICT (issue_id,observed_at) DO NOTHING
 """
 
@@ -37,6 +37,17 @@ UPSERT_COMMENT="""
 INSERT INTO comments (id, node_id, issue_id, author_login, author_type, author_association, body,created_at)
 VALUES (%(id)s,%(node_id)s,%(issue_id)s,%(author)s,%(author_type)s,%(assoc)s,%(body)s,%(created)s)
 ON CONFLICT (id) DO NOTHING
+"""
+
+UPSERT_PR="""
+INSERT INTO issue_pull_requests (issue_id, pr_id, pr_number, state, merged, created_at, closed_at, merged_at, author_login)
+VALUES (%(issue_id)s, %(pr_id)s, %(number)s, %(state)s, %(merged)s, %(created)s, %(closed)s, %(merged_at)s, %(author)s)
+ON CONFLICT (issue_id, pr_id) DO UPDATE SET
+    state=EXCLUDED.state,
+    merged=EXCLUDED.merged,
+    closed_at=EXCLUDED.closed_at,
+    merged_at=EXCLUDED.merged_at,
+    last_seen_at=now()
 """
 
 def store_issue(conn, n: dict, observed_at) -> None:
@@ -65,9 +76,19 @@ def store_issue(conn, n: dict, observed_at) -> None:
             "author":a.get("login"),"author_type":a.get("__typename"),
             "assoc":c["authorAssociation"],"body":c["body"],"created":c["createdAt"],
         })
+
+    for p in prs:
+        conn.execute(UPSERT_PR, {
+            "issue_id": n["databaseId"], "pr_id": p["databaseId"], "number": p["number"],
+            "state": p["state"], "merged": p["merged"], "created": p["createdAt"],
+            "closed": p["closedAt"], "merged_at": p["mergedAt"],
+            "author": (p["author"] or {}).get("login"),
+        })
     conn.execute(INSERT_SNAPSHOT, {
         "id": n["databaseId"], "observed_at": observed_at, "state": n["state"],
         "comments": n["comments"]["totalCount"], "assignees": n["assignees"]["totalCount"],
         "linked": len(prs), "open_prs": sum(1 for p in prs if p["state"] == "OPEN"),
+        "merged_prs": sum(1 for p in prs if p["merged"]),
+        "reason": n.get("stateReason"),
         "labels": labels,
     })
