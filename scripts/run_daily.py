@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from firstpr.ingestion.reobserve_run import reobserve
 from firstpr.ingestion.run import crawl
 
-BASE_Q='label:"good first iissue" is:issue state:open'
+BASE_Q='label:"good first issue" is:issue state:open'
 DISCOVER_DAYS=3
 DISCOVER_CAP = 500
 
