@@ -15,3 +15,11 @@ Multiple anchors per issue are allowed (each snapshot that passes the hard rules
 An abandoned PR (closed unmerged) inside W still makes ghost = 1 for that anchor.
 A later anchor after the PR closed is a separate row; closed_unmerged_pr_count is a feature there.
 Splits are by time AND an issue never spans train/test.
+
+Maturity rule: an anchor gets a label only when t+W <= the latest observation time,
+even if its event was seen earlier. Otherwise early positives bias the label rate up.
+
+
+Vanished issues (NOT_FOUND on re-observation) are counted, not labeled, until we know
+whether they were deleted or transferred (unverified).
+Closed issues with merged_pr_count = 0 (COMPLETED or NOT_PLANNED) are still ghost = 1 by rule (b).
