@@ -61,3 +61,5 @@ def run_query(query: str, variables: dict | None = None, max_retries: int = 4,
             if not partial_ok:
                 raise GitHubError(body["errors"])
             print(f"  warning: {len(body['errors'])} id(s) not found, returned as null")
+        _wait_if_low(r)
+        return body["data"]
