@@ -87,17 +87,21 @@ def count_issues(q: str) -> int:
 def _fmt(t:datetime) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-def slice_queries(base_q: str, start: datetime, end: datetime, limit:int=1000):
-    q=f"{base_q} created:{_fmt(start)}..{_fmt(end)}"
-    n=count_issues(q)
-    if n==0:
+def slice_queries(base_q: str, start: datetime, end: datetime,
+                  limit: int = 1000, newest_first: bool = False):
+    q = f"{base_q} created:{_fmt(start)}..{_fmt(end)}"
+    n = count_issues(q)
+    if n == 0:
         return
-    if n<=limit or (end-start)<=timedelta(minutes=1):
-        yield q,n
+    if n <= limit or (end - start) <= timedelta(minutes=1):
+        yield q, n
         return
-    mid=start + ((end-start)/2)
-    yield from slice_queries(base_q, start,mid,limit)
-    yield from slice_queries(base_q,mid,end,limit)
+    mid = start + ((end - start) / 2)
+    halves = [(start, mid), (mid, end)]
+    if newest_first:
+        halves.reverse()
+    for a, b in halves:
+        yield from slice_queries(base_q, a, b, limit, newest_first)
 
 
 def iter_pages(q:str,max_pages:int=40):
