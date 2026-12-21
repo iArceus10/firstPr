@@ -9,7 +9,16 @@ URL = "https://api.github.com/graphql"
 RETRY_STATUS = {502, 503, 504}
 
 class GitHubError(Exception):
-    pass
+    def __init__(self, errors):
+        super().__init__(errors)
+        self.errors = errors
+
+
+def _only_not_found(errors) -> bool:
+    return (
+        isinstance(errors, list) and len(errors) > 0
+        and all(isinstance(e, dict) and e.get("type") == "NOT_FOUND" for e in errors)
+    )
 
 def _wait_if_low(r: httpx.Response, floor: int = 20) -> None:
     remaining = r.headers.get("x-ratelimit-remaining")
@@ -19,7 +28,8 @@ def _wait_if_low(r: httpx.Response, floor: int = 20) -> None:
         print(f"rate limit low ({remaining}), sleeping {sleep_for}s")
         time.sleep(sleep_for)
 
-def run_query(query: str, variables: dict | None = None, max_retries: int = 4) -> dict:
+def run_query(query: str, variables: dict | None = None, max_retries: int = 4,
+              allow_not_found: bool = False) -> dict:
     for attempt in range(max_retries + 1):
         try:
             r = httpx.post(
@@ -43,6 +53,11 @@ def run_query(query: str, variables: dict | None = None, max_retries: int = 4) -
         r.raise_for_status()
         body = r.json()
         if "errors" in body:
-            raise GitHubError(body["errors"])
-        _wait_if_low(r)
-        return body["data"]
+            partial_ok = (
+                allow_not_found
+                and _only_not_found(body["errors"])
+                and body.get("data") is not None
+            )
+            if not partial_ok:
+                raise GitHubError(body["errors"])
+            print(f"  warning: {len(body['errors'])} id(s) not found, returned as null")

@@ -1,5 +1,5 @@
 from firstpr.ingestion.crawler import SEARCH
-from firstpr.ingestion.github_client import run_query, GitHubError
+from firstpr.ingestion.github_client import run_query
 
 
 # Reuse the exact field selection from SEARCH: everything between
@@ -18,19 +18,4 @@ query($ids: [ID!]!) {{
 
 
 def fetch_by_ids(ids: list[str]) -> list:
-    try:
-        return run_query(BY_IDS, {"ids": ids})["nodes"]
-    except GitHubError as e:
-        errs = e.args[0] if e.args else []
-        only_not_found = (
-            isinstance(errs, list) and errs
-            and all(isinstance(x, dict) and x.get("type") == "NOT_FOUND" for x in errs)
-        )
-        if not only_not_found:
-            raise
-        if len(ids) == 1:
-            return [None]
-        out = []
-        for one in ids:
-            out.extend(fetch_by_ids([one]))
-        return out
+    return run_query(BY_IDS, {"ids": ids}, allow_not_found=True)["nodes"]
