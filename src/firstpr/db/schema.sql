@@ -59,6 +59,8 @@ CREATE TABLE IF NOT EXISTS issue_snapshots (
 
 );
 
+
+
 CREATE TABLE IF NOT EXISTS issue_pull_requests (
     issue_id      BIGINT NOT NULL REFERENCES issues(id),
     pr_id         BIGINT NOT NULL,
@@ -78,5 +80,3 @@ CREATE INDEX IF NOT EXISTS issue_prs_issue_idx ON issue_pull_requests (issue_id)
 
 ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS merged_pr_count INTEGER;
 ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS state_reason TEXT;
-
-
