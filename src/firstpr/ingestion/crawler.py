@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from firstpr.ingestion.github_client import run_query
 
+BASE_Q = 'label:"good first issue" is:issue state:open'
+
 SEARCH="""
 query($q: String!, $after:String) {
   search(query:$q, type: ISSUE, first: 25, after: $after) {
