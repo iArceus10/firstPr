@@ -1,4 +1,5 @@
 from firstpr.ingestion import run
+import pytest
 
 class FakeConn:
     def __enter__(self):
@@ -21,5 +22,13 @@ def test_per_slice_cap(monkeypatch):
 def test_no_cap(monkeypatch):
     setup(monkeypatch)
     assert run.crawl("x",None,None)==8
+
+def test_check_discovery_fails_on_silent_zero():
+    with pytest.raises(RuntimeError):
+        run.check_discovery(window_count=100, discovered=0)
+
+def test_check_discovery_ok():
+    run.check_discovery(window_count=100, discovered=50)
+    run.check_discovery(window_count=0, discovered=0)
 
 

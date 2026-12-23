@@ -25,3 +25,6 @@ def crawl(base_q: str, start, end, max_issues: int | None = None,
                     break
     return seen
 
+def check_discovery(window_count: int, discovered: int) -> None:
+    if window_count > 0 and discovered == 0:
+        raise RuntimeError(f"window has {window_count} issues but discovered 0")
