@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from firstpr.ingestion.crawler import BASE_Q, count_issues, _fmt
+from firstpr.ingestion.crawler import BASE_Q, count_issues, window_query
 from firstpr.ingestion.reobserve_run import reobserve
 from firstpr.ingestion.run import check_discovery, crawl
 
@@ -19,7 +19,7 @@ def main() -> None:
     stamp(f"re-observed {n}")
     end = datetime.now(timezone.utc)
     start = end - timedelta(days=DISCOVER_DAYS)
-    window = count_issues(f"{BASE_Q} created:{_fmt(start)}..{_fmt(end)}")
+    window = count_issues(window_query(BASE_Q, start, end))
     m = crawl(BASE_Q, start, end, max_issues=DISCOVER_CAP,
               per_slice=PER_SLICE, newest_first=True)
     stamp(f"discovered {m} (window has {window})")

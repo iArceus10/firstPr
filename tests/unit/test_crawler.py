@@ -21,3 +21,8 @@ def test_slice_order(monkeypatch):
 
     q, _ = next(crawler.slice_queries("x", start, end, newest_first=True))
     assert q.endswith("2026-12-02T12:00:00Z..2026-12-03T00:00:00Z")
+
+def test_window_query_format():
+    s = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    e = datetime(2026, 12, 2, tzinfo=timezone.utc)
+    assert crawler.window_query("x", s, e) == "x created:2026-12-01T00:00:00Z..2026-12-02T00:00:00Z"

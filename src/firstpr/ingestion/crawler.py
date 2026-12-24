@@ -89,9 +89,12 @@ def count_issues(q: str) -> int:
 def _fmt(t:datetime) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
+def window_query(base_q: str, start: datetime, end: datetime) -> str:
+    return f"{base_q} created:{_fmt(start)}..{_fmt(end)}"
+
 def slice_queries(base_q: str, start: datetime, end: datetime,
                   limit: int = 1000, newest_first: bool = False):
-    q = f"{base_q} created:{_fmt(start)}..{_fmt(end)}"
+    q = window_query(base_q, start, end)   # replaces the old f-string line in slice_queries
     n = count_issues(q)
     if n == 0:
         return
