@@ -94,7 +94,7 @@ def window_query(base_q: str, start: datetime, end: datetime) -> str:
 
 def slice_queries(base_q: str, start: datetime, end: datetime,
                   limit: int = 1000, newest_first: bool = False):
-    q = window_query(base_q, start, end)   # replaces the old f-string line in slice_queries
+    q = window_query(base_q, start, end)   
     n = count_issues(q)
     if n == 0:
         return

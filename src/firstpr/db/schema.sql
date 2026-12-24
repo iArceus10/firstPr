@@ -80,3 +80,14 @@ CREATE INDEX IF NOT EXISTS issue_prs_issue_idx ON issue_pull_requests (issue_id)
 
 ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS merged_pr_count INTEGER;
 ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS state_reason TEXT;
+
+CREATE OR REPLACE VIEW anchors AS
+SELECT DISTINCT ON (s.issue_id, (s.observed_at AT TIME ZONE 'UTC')::date)
+    s.issue_id,
+    s.observed_at AS t,
+    (s.observed_at AT TIME ZONE 'UTC')::date AS anchor_day
+FROM issue_snapshots s
+WHERE s.state = 'OPEN'
+ORDER BY s.issue_id, (s.observed_at AT TIME ZONE 'UTC')::date, s.observed_at;
+
+
