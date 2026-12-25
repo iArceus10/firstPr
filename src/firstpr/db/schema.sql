@@ -90,4 +90,22 @@ FROM issue_snapshots s
 WHERE s.state = 'OPEN'
 ORDER BY s.issue_id, (s.observed_at AT TIME ZONE 'UTC')::date, s.observed_at;
 
+CREATE OR REPLACE FUNCTION anchor_labels(w INTERVAL)
+RETURNS TABLE (issue_id BIGINT, t TIMESTAMPTZ, ghost INTEGER) AS $$
+  WITH latest AS (SELECT max(observed_at) AS m FROM issue_snapshots)
+  SELECT a.issue_id, a.t,
+    CASE
+      WHEN EXISTS (SELECT 1 FROM issue_pull_requests p
+                   WHERE p.issue_id = a.issue_id
+                     AND p.created_at > a.t AND p.created_at <= a.t + w) THEN 1
+      WHEN EXISTS (SELECT 1 FROM issues i
+                   WHERE i.id = a.issue_id
+                     AND i.closed_at > a.t AND i.closed_at <= a.t + w) THEN 1
+      WHEN EXISTS (SELECT 1 FROM issue_snapshots s
+                   WHERE s.issue_id = a.issue_id AND s.state = 'OPEN'
+                     AND s.observed_at >= a.t + w) THEN 0
+    END AS ghost
+  FROM anchors a, latest
+  WHERE a.t + w <= latest.m
+$$ LANGUAGE sql STABLE;
 
