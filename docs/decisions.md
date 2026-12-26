@@ -2,7 +2,7 @@
 
 Each entry: decision, then why. Unverified claims are marked **(unverified)**. Add new decisions at the bottom of their section with the milestone tag.
 
-Last updated: 2026-12-21 (mid-M3). Entries tagged (M3) were added in the M3 chat.
+Last updated: 2026-12-26 (mid-M3). Entries tagged (M3) were added in M3 chat 1, (M3b) in chat 2, (M3c) in chat 3.
 
 ## 1. Product and architecture
 - **Rank by P(merged PR) = P(available) × P(merged) × P(solvable).** Each factor maps to one model, so the design follows from the math (M0).
@@ -32,6 +32,10 @@ Last updated: 2026-12-21 (mid-M3). Entries tagged (M3) were added in the M3 chat
 - **`issue_snapshots` gained `merged_pr_count` and `state_reason`** via `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, because `CREATE TABLE IF NOT EXISTS` does not change an existing table. Snapshots from before M3 have `NULL` in both ("not recorded"). `linked_pr_count` may have changed meaning (older rows were written without closed PRs): **(unverified)**, so features should read `issue_pull_requests` (M3).
 - **`state_reason` is diagnostic, not a label input.** Any close is already a ghost, so `state = CLOSED` is enough for the label (M3).
 - **Same-day duplicate snapshots are kept.** The anchor builder picks one per issue per day instead of deleting data (M3).
+- **`anchors` view (M3b).** One row per issue per UTC day: the **earliest** `OPEN` snapshot of that day (`DISTINCT ON (issue_id, UTC date)`). Earliest because a later same-day snapshot may already reflect events after the first; UTC because IST would split one UTC day in two. Old snapshots with `NULL` `merged_pr_count` still qualify (the label side reads `issue_pull_requests`). Earliest vs latest mattering in practice is **(unverified)**. First count: 21,104 snapshots gave 9,381 anchors.
+- **`anchor_labels(w INTERVAL)` SQL function, not a view (M3b).** A view cannot take W. Returns `(issue_id, t, ghost)` with `ghost` 1, 0 or `NULL`. Only anchors with `t + w <= latest observation` appear (maturity rule). Semantics are in `docs/labeling_guide.md` section 7.
+- **`issue_snapshots` gained `locked` and `is_archived` (M3c, B18),** with no default, so older rows stay `NULL` ("not recorded").
+- **Postgres healthcheck (M3b).** `pg_isready` every 5 s, 12 retries, so `docker compose up -d --wait` waits for "ready", not just "started". Data lives in the named volume `pgdata` and survives container recreation (verified).
 
 ## 3. Ingestion
 - **GraphQL, not REST.** We name exactly the fields we need and cost fewer points.
@@ -55,6 +59,14 @@ Last updated: 2026-12-21 (mid-M3). Entries tagged (M3) were added in the M3 chat
 - **Daily job (M3).** `scripts/run_daily.py`: re-observe first (so closes are captured), then discover issues created in the last 3 days, cap 500. `scripts/daily.bat` starts the DB container and appends output to `logs/daily.log` (ignored by git). Registered as Windows task `firstpr_daily` at 20:00, with `-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable`. Needs the laptop on, user logged in, Docker Desktop running. A missed day only thins anchors.
 - **Silent-zero lesson.** A typo in `BASE_Q` (`"good first iissue"`) made discovery return 0 while the job reported success. Query constants live in one place and the daily job should fail loudly on a zero result when the window count is above zero (open item B3).
 - **Cost not re-measured (M3).** Re-observation of 1,139 issues took about 23 calls and about 2 minutes. Point cost is **(unverified)**; secondary rate limits are still unhandled.
+- **Discovery walks slices newest first with a per-slice cap (M3b, fixes B1).** `slice_queries(..., newest_first=True)` recurses into the newer half first; `crawl(..., per_slice=50, newest_first=True)` stops a slice after 50 stored issues, checked per page (25), so overshoot appears only when `per_slice` is not a multiple of 25. Verified: 10 slices x 50 = exactly 500 of an 8,555-issue window. Newest-first alone would only move the bias (the 3-day windows overlap, so we would re-fetch what we hold).
+- **Known sampling bias (M3b, B19).** Even sampling per time slice, not per issue: a 390-issue slice is sampled at 12.8%, a 967-issue slice at 5.2%. `PER_SLICE=50` and `DISCOVER_CAP=500` are hard-coded; with more than 10 slices the oldest are skipped again. Planned fix: `per_slice = max(25, cap // slice_count)`, materializing `list(slice_queries(...))` first (count calls are nearly free).
+- **`crawl` counts stored non-null nodes only (M3b, fixes B12).** Previously `len(nodes)` counted nulls.
+- **One public `window_query(base_q, start, end)` and one `BASE_Q` constant in `crawler.py` (M3b, B3).** A leading underscore means module-private, and a second copy of the query string can drift (the `"iissue"` typo). `run_daily.py` and `slice_queries` both use it.
+- **`check_discovery(window_count, discovered)` raises when the window has issues but nothing was discovered (M3b, B3).** The daily job fails loudly instead of printing "daily done".
+- **Docker readiness (M3b, B16).** The 20:00 run on 12-21 failed with `Connection refused` on port 5433; cause never confirmed (Docker not up, or Postgres not ready yet). Fix: healthcheck, `docker compose up -d --wait`, and `daily.bat` first waits for the engine (`docker info`, 30 tries, `ping -n 11` pause because `timeout` can fail under Task Scheduler **(unverified)**), logs Docker output, and exits with a message if Docker never comes up. The retry loop has not been seen retrying **(unverified)**. The batch file does not start Docker Desktop; Docker Desktop is in the startup apps.
+- **Task Scheduler triggers (M3b, B2).** `firstpr_daily` has a daily 20:00 trigger and an at-logon trigger with `PT5M` delay (verified). `StartWhenAvailable` true, `MultipleInstances` IgnoreNew, battery restrictions off (verified). Why both: `StartWhenAvailable` fires whenever the scheduler decides (it ran at 12:41 once); the logon trigger is predictable. `Last Result: 267009` means "running", not an error. `Set-ScheduledTask -Trigger` did not reset the settings (verified).
+- **`BY_IDS` guard test (M3b, B8).** `test_by_ids_is_well_formed` checks balanced braces and parentheses and the key fields, so editing the tail of `SEARCH` cannot silently break the by-id query.
 
 ## 4. What the exploration taught us (drives features)
 - **`assignees = 0` does not mean available.** Informal claims are common (e.g. shared task lists, "I'm working on it" comments).
@@ -81,6 +93,8 @@ Last updated: 2026-12-21 (mid-M3). Entries tagged (M3) were added in the M3 chat
 - **Result:** 972 of 1,162 pass. 174 rejected for open PRs, 14 archived, 2 locked (more locked issues are hidden behind the archived rule).
 - **Baselines:** `random_pick`, `newest`, `fewest_claims` (fewest assignees, then fewest comments). A "GFI label" baseline was dropped because every row has the label. **Scoring baselines is deferred to M3**, since it needs outcome labels. `fewest_claims` needs a tie-breaker.
 - **The `open_pr` rule is unchanged by `includeClosedPrs`.** It counts only PRs with `state = OPEN` in the latest snapshot (M3).
+- **Hard rules per anchor (M3c).** The `anchors` view picks the earliest `OPEN` snapshot of the day, then drops it if `open_pr_count > 0`, `locked` or `is_archived`. `NULL` passes: a little noise in old anchors is better than using today's flags, which would leak the present. Filtering after picking drops the whole day. Effect: 18,061 to 15,344 anchors.
+- **`open_pr_count` is usable on old snapshots (M3c).** Computed the same way since the first snapshot code (verified in git history). Risk, not observed: closed PRs can fill the `first: 5` slots and hide an open one.
 
 ## 6. Modeling principles (apply from M3 on)
 - **Labels come from outcomes; features come from what was known at the time.** If a label rule uses a feature, the model rediscovers the rule (label leakage) and looks falsely brilliant.
@@ -97,16 +111,23 @@ Last updated: 2026-12-21 (mid-M3). Entries tagged (M3) were added in the M3 chat
 - **Maturity rule.** Label an anchor only when `t + W <= latest observation`, even if its event was seen earlier. Otherwise early positives bias the label rate upward (M3).
 - **Vanished issues are not labeled** until we know if they were deleted or transferred (M3).
 - **Re-observation is the only source of ghost outcomes** for issues we hold; GH Archive is reserved for the responsiveness model (see section 1) (M3).
+- **Label function semantics (M3b, extended M3c).** A PR counts only if `issue_pull_requests.created_at` is in `(t, t+w]`. A close counts if `issues.closed_at` is in `(t, t+w]`, using `closed_at` and not snapshot times, because closed issues stop being observed after the close. `ghost = 0` if `closed_at > t + w` (proof it was open at t+w), or there is an `OPEN` snapshot at or after `t + w`. Otherwise `NULL`, so a vanished issue is not falsely negative. Before M3c the close-after-window case was `NULL`, which dropped real negatives.
+- **7-day rate is at most the 30-day rate on the same anchors, but not comparable across anchor sets (M3b).** A longer window only adds events, yet the early-maturing 7d anchors are a different, earlier subset.
+- **First dry run is a sanity check, not a result (M3b).** 7d: 214 mature, 213 labeled, rate 0.089, from the earliest days, with hard rules not applied. 14d and 30d: 0 mature. Anchors are uneven across days (114 on 12-16, 3,873 on 12-24, none on 12-19 and 12-22), so early labels are a small unrepresentative slice (about 2% of anchors).
 
 ## 7. Process
 - **Typed by hand, small steps, predict then run, break on purpose.** Understanding over speed.
 - **Git:** `.gitignore` before the first `git add`. Never commit `.env`, data, or models. Branch per milestone, tag `mN-done`, check `git status` and `git diff` before every commit.
 - **Docs are the memory:** `PROJECT.md` (state) and `docs/decisions.md` (why) are updated at the end of every session and pasted or attached into every new chat.
 - **pytest only collects `tests/` (M3).** `testpaths = ["tests"]` in `pyproject.toml`, because `scripts/test_store.py` and `tests/unit/test_store.py` clashed on basename. Rename the script (open item B9).
+- **SQL logic is tested with SQL (M3c).** `tests/sql/*.sql` insert fake rows (negative ids, year 2000) inside a transaction, compare, and `ROLLBACK`. Run by hand; pytest does not collect them.
 - **Shells on Windows (M3).** Git Bash for git, python, pytest, docker compose. cmd or PowerShell for `schtasks`, `Set-ScheduledTask` and `scripts\daily.bat`, since Git Bash rewrites `/SC`-style arguments.
 - **Tests must run the real function (M3).** A lost `return` in `run_query` passed 11 tests because they patched around it; `test_github_client.py` caught it on its first run. When editing, show the full end state of the function so lines are not lost.
 - **Wrong predictions are information, not failures (M3).** Examples: closed issues appeared where we predicted OPEN; `discovered` was 0 because of a typo; 500 not a few dozen.
 - **Branch `m3-labels` is not merged and not tagged.** Merge to `main` and tag `m3-done` only when the M3 exit test passes (M3).
+- **Answers to questions are given in the same turn as the question (M3b).** Hints and open questions come with a brief answer right away; do not leave them for the next turn.
+- **`git --no-pager diff --staged` (M3b).** Plain `git diff` opens `less` and hangs the terminal until `q`.
+- **Wrong predictions (M3b examples).** `discovered` was exactly 500, not 500 to 524 (50 is a multiple of the page size); 14d had 0 mature rows (earliest anchor 12-16, today 12-25).
 
 ## 8. Known limitations and biases
 - First 300 results per slice in GitHub's default order, not a random sample.
@@ -122,3 +143,11 @@ Last updated: 2026-12-21 (mid-M3). Entries tagged (M3) were added in the M3 chat
 - **Same-day duplicate snapshots** inflate row counts; use one anchor per issue per day.
 - **Still a tiny sample.** Only good-first-issue open issues, a few thousand out of about 69,000 created in 60 days. Re-observation only watches issues we already hold.
 - **Secondary rate limits unhandled; re-observation point cost unmeasured.**
+- **`locked` and `is_archived` are `NULL` before 2026-12-26 (M3c),** so old anchors are not filtered on them.
+- **Other columns are not point-in-time (M3c, B20):** title, body, author association, stars, `pushed_at`, language. Decide before building features.
+- **B19: discovery cap and per-slice size are hard-coded, sampling is per time slice (M3b).** See section 3.
+- **Anchor days are uneven and have gaps (M3b).** 12-19 and 12-22 have no anchors (cause unverified, laptop off likely); 12-24 has 3,873 versus 114 on 12-16. Most anchors are recent and mature last.
+- **Closes are concentrated in a few event repos (M3b).** Aframp 23, Soroban-Cookbook 16 and 15, sonic-3d-viewer 11, mirabase 9 of 250 closed. Makes the per-repo cap more important.
+- **Docker wait loop in `daily.bat` not seen retrying (M3b).**
+- **Unlabeled mature anchors (M3c):** issues never seen again stay `NULL`; 3 `pure_brew` rows seen at inspection (cause unverified).
+- **NOT_FOUND ids grew from 3 to 36 (M3c),** cause unverified.

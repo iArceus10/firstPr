@@ -1,12 +1,12 @@
 # Labeling guide
 
-Last updated: 2026-12-21 (mid-M3). Reconstructed from the agreed decisions in the M3 chat. If your committed `docs/labeling_guide.md` differs, merge by hand and keep the rules below as the reference.
+Last updated: 2026-12-26 (mid-M3). If your committed `docs/labeling_guide.md` differs, keep the rules below as the reference.
 
 Principle: **labels come only from events after the anchor; features come only from data up to the anchor.** A label rule must never use a feature we feed the model.
 
 ## 1. Ghost label (availability)
 
-**Anchor t** = a snapshot where the issue passes the hard rules (OPEN, repo not archived, not locked, no open linked PR in the latest snapshot).
+**Anchor t** = a snapshot where the issue passes the hard rules as known at t (OPEN, repo not archived, not locked, no open linked PR in that snapshot). Unknown (`NULL`) passes.
 **Horizon W** = 30 days. W is a parameter. Report the label rate at 7, 14 and 30 days.
 
 ```
@@ -14,6 +14,7 @@ ghost = 1 if, within (t, t+W]:
   (a) any PR is linked to or opened for the issue (open or merged), or
   (b) the issue is closed without a merged PR.
 ghost = 0 if the issue is still open with no linked PR at t+W (a "zombie" counts as 0).
+  A close after t+W also proves it was open at t+W.
 No label (censored) if t+W has not been observed yet.
 ```
 
@@ -26,12 +27,12 @@ Notes:
 
 ## 2. Anchors, maturity and splits
 
-- Multiple anchors per issue are allowed (each snapshot that passes the hard rules).
-- **One anchor per issue per day.** Many same-day snapshots exist (repeated runs). We do not delete them; the anchor builder takes one per issue per day.
+- Multiple anchors per issue are allowed, at most one per UTC day.
+- **One anchor per issue per UTC day, the earliest `OPEN` snapshot of that day** (view `anchors`). Many same-day snapshots exist (repeated runs). We do not delete them. Earliest vs latest mattering in practice is unverified.
 - **Maturity rule:** an anchor gets a label only when `t + W <= latest observation time`, even if its event was seen earlier. Otherwise early positives (knowable early) are labeled while negatives (known only at t+W) are skipped, which biases the label rate upward.
 - An abandoned PR (closed unmerged) inside W still makes `ghost = 1` for that anchor. A later anchor after the PR closed is a separate row, and `closed_unmerged_pr_count` is a feature there.
 - Splits are by time **and** an issue never spans train and test. Per-repo cap (planned: 3 issues per repo) is applied at training-set build time in SQL.
-- Earliest anchors are from about 2026-12-16 (unverified), so the first matured 30-day labels appear around mid-January 2027.
+- Earliest anchor is 2026-12-16 (verified), so the first matured 30-day labels appear around 2027-01-15. Anchors per day are uneven (114 on 12-16, 3,873 on 12-24, none on 12-19 and 12-22).
 
 ## 3. Vanished and PR-less closes
 
@@ -57,3 +58,18 @@ Notes:
 - Some automated activity looks human and bumps `updatedAt`, so recency features must be human-only.
 - Whether open-only discovery plus re-observation sees every preempting PR depends on `closedByPullRequestsReferences` coverage (closing keywords vs sidebar links). Unverified.
 - Closed-then-reopened issues are not re-watched (unverified how common).
+- `locked` and `is_archived` are stored per snapshot from 2026-12-26. Older anchors have `NULL` and are not filtered on them.
+- Snapshots from before M3 lack `merged_pr_count`, and `linked_pr_count` may differ (B4, unverified). `open_pr_count` is computed the same way throughout; closed PRs filling the `first: 5` slots could hide an open one. Use `issue_pull_requests` for PR features.
+- Early closes are concentrated in a few event repos (Aframp, Soroban-Cookbook, ...), so early positives may over-represent event behavior.
+
+## 7. Implementation in SQL (M3, `schema.sql`)
+
+- View `anchors`: the earliest `state = 'OPEN'` snapshot per issue per UTC day, kept only if `open_pr_count` is 0 or `NULL` and `locked` and `is_archived` are not true. Columns `issue_id`, `t`, `anchor_day`.
+- Function `anchor_labels(w INTERVAL)` returns `(issue_id, t, ghost)` for anchors with `t + w <= max(observed_at)`:
+  1. `ghost = 1` if a PR in `issue_pull_requests` has `created_at` in `(t, t+w]`.
+  2. `ghost = 1` if `issues.closed_at` is in `(t, t+w]` (`closed_at`, not snapshot times, because closed issues stop being observed).
+  3. `ghost = 0` if `issues.closed_at > t + w`, or the issue has an `OPEN` snapshot with `observed_at >= t + w`.
+  4. Otherwise `NULL`: the issue vanished or was never seen again, so it is not labeled.
+- Sanity check on 2026-12-26 with rules applied: 7d = 1,092 mature, 1,089 labeled, rate 0.041. Not a result.
+- Tests: `tests/sql/test_anchor_labels.sql` and `tests/sql/test_anchors.sql`, run by hand.
+- Report the label rate at 7, 14 and 30 days only on the **same** anchors once they all mature; a 7d rate on early anchors is not a 30d estimate, because a longer window only adds events but the early subset is different.
