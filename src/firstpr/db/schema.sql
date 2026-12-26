@@ -82,6 +82,8 @@ ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS merged_pr_count INTEGER;
 ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS state_reason TEXT;
 ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS locked BOOLEAN;
 ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS is_archived BOOLEAN;
+ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS stargazer_count INTEGER;
+ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS pushed_at TIMESTAMPTZ;
 
 CREATE OR REPLACE VIEW anchors AS
 SELECT issue_id, t, anchor_day

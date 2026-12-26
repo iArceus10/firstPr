@@ -54,3 +54,12 @@ def test_snapshot_records_locked_and_archived():
     store_issue(conn, issue, "2026-12-25")
     snap = [c for c in conn.calls if "issue_snapshots" in c[0]][0][1]
     assert (snap["locked"], snap["is_archived"]) == (True, False)
+
+def test_snapshot_records_stars_and_pushed_at():
+    conn = FakeConn()
+    issue = make_issue([])
+    issue["repository"]["pushedAt"] = "2026-12-20T00:00:00Z"
+    store_issue(conn, issue, "2026-12-27")
+    sql, snap = [c for c in conn.calls if "issue_snapshots" in c[0]][0]
+    assert "stargazer_count" in sql and "pushed_at" in sql
+    assert (snap["stars"], snap["pushed"]) == (5, "2026-12-20T00:00:00Z")

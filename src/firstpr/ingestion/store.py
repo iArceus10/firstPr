@@ -28,8 +28,8 @@ ON CONFLICT (id) DO UPDATE SET
 """
 
 INSERT_SNAPSHOT="""
-INSERT INTO issue_snapshots(issue_id, observed_at, state, comment_count, assignee_count,linked_pr_count, open_pr_count, merged_pr_count, state_reason, labels, locked, is_archived)
-VALUES (%(id)s, %(observed_at)s, %(state)s, %(comments)s, %(assignees)s,%(linked)s, %(open_prs)s, %(merged_prs)s, %(reason)s, %(labels)s::text[], %(locked)s, %(is_archived)s)
+INSERT INTO issue_snapshots(issue_id, observed_at, state, comment_count, assignee_count,linked_pr_count, open_pr_count, merged_pr_count, state_reason, labels, locked, is_archived,stargazer_count, pushed_at)
+VALUES (%(id)s, %(observed_at)s, %(state)s, %(comments)s, %(assignees)s,%(linked)s, %(open_prs)s, %(merged_prs)s, %(reason)s, %(labels)s::text[], %(locked)s, %(is_archived)s, %(stars)s, %(pushed)s)
 ON CONFLICT (issue_id,observed_at) DO NOTHING
 """
 
@@ -92,4 +92,5 @@ def store_issue(conn, n: dict, observed_at) -> None:
         "reason": n.get("stateReason"),
         "labels": labels,
         "locked": n["locked"], "is_archived": r["isArchived"],
+        "stars": r["stargazerCount"], "pushed": r["pushedAt"],
     })
