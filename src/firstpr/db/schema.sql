@@ -122,3 +122,31 @@ RETURNS TABLE (issue_id BIGINT, t TIMESTAMPTZ, ghost INTEGER) AS $$
   FROM anchors a, latest
   WHERE a.t + w <= latest.m
 $$ LANGUAGE sql STABLE;
+
+CREATE TABLE IF NOT EXISTS issue_texts (
+    issue_id    BIGINT NOT NULL REFERENCES issues(id),
+    observed_at TIMESTAMPTZ NOT NULL,
+    title       TEXT NOT NULL,
+    body        TEXT,
+    PRIMARY KEY (issue_id, observed_at)
+);
+
+CREATE OR REPLACE FUNCTION record_issue_text(
+    p_issue_id BIGINT, p_observed_at TIMESTAMPTZ, p_title TEXT, p_body TEXT)
+RETURNS VOID AS $$
+    INSERT INTO issue_texts (issue_id, observed_at, title, body)
+    SELECT p_issue_id, p_observed_at, p_title, p_body
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM (SELECT title, body FROM issue_texts
+              WHERE issue_id = p_issue_id
+              ORDER BY observed_at DESC LIMIT 1) latest
+        WHERE latest.title = p_title
+          AND latest.body IS NOT DISTINCT FROM p_body)
+    ON CONFLICT (issue_id, observed_at) DO NOTHING
+$$ LANGUAGE sql;
+
+INSERT INTO issue_texts (issue_id, observed_at, title, body)
+SELECT i.id, i.last_seen_at, i.title, i.body
+FROM issues i
+WHERE NOT EXISTS (SELECT 1 FROM issue_texts x WHERE x.issue_id = i.id);
