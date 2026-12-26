@@ -103,6 +103,9 @@ RETURNS TABLE (issue_id BIGINT, t TIMESTAMPTZ, ghost INTEGER) AS $$
       WHEN EXISTS (SELECT 1 FROM issues i
                    WHERE i.id = a.issue_id
                      AND i.closed_at > a.t AND i.closed_at <= a.t + w) THEN 1
+      WHEN EXISTS (SELECT 1 FROM issues i
+                   WHERE i.id = a.issue_id
+                     AND i.closed_at > a.t + w) THEN 0                     
       WHEN EXISTS (SELECT 1 FROM issue_snapshots s
                    WHERE s.issue_id = a.issue_id AND s.state = 'OPEN'
                      AND s.observed_at >= a.t + w) THEN 0
