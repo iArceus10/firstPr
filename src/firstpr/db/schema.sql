@@ -84,13 +84,20 @@ ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS locked BOOLEAN;
 ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS is_archived BOOLEAN;
 
 CREATE OR REPLACE VIEW anchors AS
-SELECT DISTINCT ON (s.issue_id, (s.observed_at AT TIME ZONE 'UTC')::date)
-    s.issue_id,
-    s.observed_at AS t,
-    (s.observed_at AT TIME ZONE 'UTC')::date AS anchor_day
-FROM issue_snapshots s
-WHERE s.state = 'OPEN'
-ORDER BY s.issue_id, (s.observed_at AT TIME ZONE 'UTC')::date, s.observed_at;
+SELECT issue_id, t, anchor_day
+FROM (
+    SELECT DISTINCT ON (s.issue_id, (s.observed_at AT TIME ZONE 'UTC')::date)
+        s.issue_id,
+        s.observed_at AS t,
+        (s.observed_at AT TIME ZONE 'UTC')::date AS anchor_day,
+        s.open_pr_count, s.locked, s.is_archived
+    FROM issue_snapshots s
+    WHERE s.state = 'OPEN'
+    ORDER BY s.issue_id, (s.observed_at AT TIME ZONE 'UTC')::date, s.observed_at
+) first_of_day
+WHERE COALESCE(open_pr_count, 0) = 0
+  AND locked IS NOT TRUE
+  AND is_archived IS NOT TRUE;
 
 CREATE OR REPLACE FUNCTION anchor_labels(w INTERVAL)
 RETURNS TABLE (issue_id BIGINT, t TIMESTAMPTZ, ghost INTEGER) AS $$
