@@ -63,3 +63,9 @@ def test_snapshot_records_stars_and_pushed_at():
     sql, snap = [c for c in conn.calls if "issue_snapshots" in c[0]][0]
     assert "stargazer_count" in sql and "pushed_at" in sql
     assert (snap["stars"], snap["pushed"]) == (5, "2026-12-20T00:00:00Z")
+
+def test_records_title_and_body():
+    conn = FakeConn()
+    store_issue(conn, make_issue([]), "2026-12-27")
+    calls = [p for sql, p in conn.calls if "record_issue_text" in sql]
+    assert calls == [{"id": 1, "observed_at": "2026-12-27", "title": "t", "body": "b"}]

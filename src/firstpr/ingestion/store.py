@@ -50,6 +50,8 @@ ON CONFLICT (issue_id, pr_id) DO UPDATE SET
     last_seen_at=now()
 """
 
+RECORD_TEXT = "SELECT record_issue_text(%(id)s, %(observed_at)s, %(title)s, %(body)s)"
+
 def store_issue(conn, n: dict, observed_at) -> None:
     r = n["repository"]
     prs = n["closedByPullRequestsReferences"]["nodes"]
@@ -68,6 +70,10 @@ def store_issue(conn, n: dict, observed_at) -> None:
         "created": n["createdAt"], "updated": n["updatedAt"], "closed": n["closedAt"],
         "comments": n["comments"]["totalCount"], "assignees": n["assignees"]["totalCount"],
         "labels": labels,
+    })
+    conn.execute(RECORD_TEXT, {
+        "id": n["databaseId"], "observed_at": observed_at,
+        "title": n["title"], "body": n["body"],
     })
     for c in n["comments"]["nodes"]:
         a=c["author"] or {}
