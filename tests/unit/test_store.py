@@ -45,3 +45,12 @@ def test_no_prs():
     conn = FakeConn()
     store_issue(conn, make_issue([]), "2026-12-21")
     assert not [c for c in conn.calls if "issue_pull_requests" in c[0]]
+
+
+def test_snapshot_records_locked_and_archived():
+    conn = FakeConn()
+    issue = make_issue([])
+    issue["locked"] = True
+    store_issue(conn, issue, "2026-12-25")
+    snap = [c for c in conn.calls if "issue_snapshots" in c[0]][0][1]
+    assert (snap["locked"], snap["is_archived"]) == (True, False)

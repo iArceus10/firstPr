@@ -80,6 +80,8 @@ CREATE INDEX IF NOT EXISTS issue_prs_issue_idx ON issue_pull_requests (issue_id)
 
 ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS merged_pr_count INTEGER;
 ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS state_reason TEXT;
+ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS locked BOOLEAN;
+ALTER TABLE issue_snapshots ADD COLUMN IF NOT EXISTS is_archived BOOLEAN;
 
 CREATE OR REPLACE VIEW anchors AS
 SELECT DISTINCT ON (s.issue_id, (s.observed_at AT TIME ZONE 'UTC')::date)
@@ -108,4 +110,3 @@ RETURNS TABLE (issue_id BIGINT, t TIMESTAMPTZ, ghost INTEGER) AS $$
   FROM anchors a, latest
   WHERE a.t + w <= latest.m
 $$ LANGUAGE sql STABLE;
-
