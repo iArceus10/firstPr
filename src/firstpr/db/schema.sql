@@ -150,3 +150,18 @@ INSERT INTO issue_texts (issue_id, observed_at, title, body)
 SELECT i.id, i.last_seen_at, i.title, i.body
 FROM issues i
 WHERE NOT EXISTS (SELECT 1 FROM issue_texts x WHERE x.issue_id = i.id);
+
+CREATE OR REPLACE VIEW anchor_features AS
+SELECT a.issue_id,
+       a.t,
+       EXTRACT(EPOCH FROM a.t - i.created_at) / 86400 AS age_days,
+       s.comment_count,
+       s.assignee_count,
+       (SELECT count(*) FROM issue_pull_requests p
+        WHERE p.issue_id = a.issue_id
+          AND p.created_at <= a.t
+          AND p.closed_at <= a.t
+          AND NOT p.merged) AS closed_unmerged_pr_count
+FROM anchors a
+JOIN issues i ON i.id = a.issue_id
+JOIN issue_snapshots s ON s.issue_id = a.issue_id AND s.observed_at = a.t;

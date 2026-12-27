@@ -1,0 +1,17 @@
+BEGIN;
+INSERT INTO repos (id, node_id, full_name) VALUES (-1, 'R_test', 'test/repo');
+INSERT INTO issues (id, node_id, repo_id, number, title, state, created_at, updated_at, comment_count, assignee_count)
+VALUES (-1, 'I_test', -1, 1, 't', 'OPEN', '2000-01-01+00', '2000-02-01+00', 99, 9);
+INSERT INTO issue_snapshots (issue_id, observed_at, state, comment_count, assignee_count, open_pr_count)
+VALUES (-1, '2000-01-11+00', 'OPEN', 3, 1, 0);
+INSERT INTO issue_pull_requests (issue_id, pr_id, pr_number, state, merged, created_at, closed_at)
+VALUES (-1, -1, 1, 'CLOSED', false, '2000-01-02+00', '2000-01-05+00'),
+       (-1, -2, 2, 'CLOSED', false, '2000-01-03+00', '2000-01-20+00'),
+       (-1, -3, 3, 'MERGED', true,  '2000-01-04+00', '2000-01-06+00');
+
+SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM anchor_features
+    WHERE issue_id = -1 AND age_days = 10 AND comment_count = 3
+      AND assignee_count = 1 AND closed_unmerged_pr_count = 1
+) THEN 'ok' ELSE 'FAIL' END AS features_as_of_t;
+ROLLBACK;
