@@ -161,7 +161,12 @@ SELECT a.issue_id,
         WHERE p.issue_id = a.issue_id
           AND p.created_at <= a.t
           AND p.closed_at <= a.t
-          AND NOT p.merged) AS closed_unmerged_pr_count
+          AND NOT p.merged) AS closed_unmerged_pr_count,
+       (SELECT EXTRACT(EPOCH FROM a.t - max(c.created_at)) / 86400
+        FROM comments c
+        WHERE c.issue_id = a.issue_id
+          AND c.created_at <= a.t
+          AND c.author_type IS DISTINCT FROM 'Bot') AS days_since_human_comment          
 FROM anchors a
 JOIN issues i ON i.id = a.issue_id
 JOIN issue_snapshots s ON s.issue_id = a.issue_id AND s.observed_at = a.t;

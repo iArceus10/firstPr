@@ -14,4 +14,13 @@ SELECT CASE WHEN EXISTS (
     WHERE issue_id = -1 AND age_days = 10 AND comment_count = 3
       AND assignee_count = 1 AND closed_unmerged_pr_count = 1
 ) THEN 'ok' ELSE 'FAIL' END AS features_as_of_t;
+INSERT INTO comments (id, node_id, issue_id, author_type, created_at)
+VALUES (-1, 'C_t1', -1, 'User', '2000-01-07+00'),
+       (-2, 'C_t2', -1, 'Bot',  '2000-01-10+00'),
+       (-3, 'C_t3', -1, 'User', '2000-01-12+00');
+
+SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM anchor_features
+    WHERE issue_id = -1 AND days_since_human_comment = 4
+) THEN 'ok' ELSE 'FAIL' END AS human_recency;
 ROLLBACK;
