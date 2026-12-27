@@ -47,4 +47,19 @@ VALUES (-1, '2000-01-20+00', 't', 'even later');
 SELECT CASE WHEN EXISTS (
     SELECT 1 FROM anchor_features WHERE issue_id = -1 AND body_length = 5
 ) THEN 'ok' ELSE 'FAIL' END AS body_fallback_earliest;
+UPDATE repos SET primary_language = 'Go', stargazer_count = 999 WHERE id = -1;
+
+SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM anchor_features
+    WHERE issue_id = -1 AND stars IS NULL AND days_since_push IS NULL
+) THEN 'ok' ELSE 'FAIL' END AS repo_unrecorded_is_null;
+
+UPDATE issue_snapshots SET stargazer_count = 7, pushed_at = '2000-01-05+00'
+WHERE issue_id = -1;
+
+SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM anchor_features
+    WHERE issue_id = -1 AND primary_language = 'Go'
+      AND stars = 7 AND days_since_push = 6
+) THEN 'ok' ELSE 'FAIL' END AS repo_features;
 ROLLBACK;

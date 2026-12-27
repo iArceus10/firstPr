@@ -172,9 +172,13 @@ SELECT a.issue_id,
        regexp_count(COALESCE(txt.body, ''),
            '(^|\n)\s*[-*+] \[[ xX]\]') AS checkbox_count,
        regexp_count(COALESCE(txt.body, ''),
-           '([\w.-]+/)+[\w.-]+\.(py|js|jsx|ts|tsx|java|go|rs|rb|php|c|h|cpp|cs|kt|swift|vue|svelte|html|css|md|json|yml|yaml|toml|sql|sh)\M') AS file_path_count
+           '([\w.-]+/)+[\w.-]+\.(py|js|jsx|ts|tsx|java|go|rs|rb|php|c|h|cpp|cs|kt|swift|vue|svelte|html|css|md|json|yml|yaml|toml|sql|sh)\M') AS file_path_count,
+       r.primary_language,
+       s.stargazer_count AS stars,
+       EXTRACT(EPOCH FROM a.t - s.pushed_at) / 86400 AS days_since_push           
 FROM anchors a
 JOIN issues i ON i.id = a.issue_id
+JOIN repos r ON r.id = i.repo_id
 JOIN issue_snapshots s ON s.issue_id = a.issue_id AND s.observed_at = a.t
 LEFT JOIN LATERAL (
     SELECT x.body FROM issue_texts x
