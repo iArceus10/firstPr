@@ -167,7 +167,20 @@ SELECT a.issue_id,
         WHERE c.issue_id = a.issue_id
           AND c.created_at <= a.t
           AND c.author_type IS DISTINCT FROM 'Bot') AS days_since_human_comment,
-          i.author_association
+       i.author_association,
+       COALESCE(length(txt.body), 0) AS body_length,
+       regexp_count(COALESCE(txt.body, ''),
+           '(^|\n)\s*[-*+] \[[ xX]\]') AS checkbox_count,
+       regexp_count(COALESCE(txt.body, ''),
+           '([\w.-]+/)+[\w.-]+\.(py|js|jsx|ts|tsx|java|go|rs|rb|php|c|h|cpp|cs|kt|swift|vue|svelte|html|css|md|json|yml|yaml|toml|sql|sh)\M') AS file_path_count
 FROM anchors a
 JOIN issues i ON i.id = a.issue_id
-JOIN issue_snapshots s ON s.issue_id = a.issue_id AND s.observed_at = a.t;
+JOIN issue_snapshots s ON s.issue_id = a.issue_id AND s.observed_at = a.t
+LEFT JOIN LATERAL (
+    SELECT x.body FROM issue_texts x
+    WHERE x.issue_id = a.issue_id
+    ORDER BY (x.observed_at <= a.t) DESC,
+             CASE WHEN x.observed_at <= a.t THEN x.observed_at END DESC,
+             x.observed_at
+    LIMIT 1
+) txt ON true;

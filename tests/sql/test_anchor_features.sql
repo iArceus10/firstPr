@@ -29,4 +29,22 @@ SELECT CASE WHEN EXISTS (
     SELECT 1 FROM anchor_features
     WHERE issue_id = -1 AND author_association = 'OWNER'
 ) THEN 'ok' ELSE 'FAIL' END AS issue_author_association;
+INSERT INTO issue_texts (issue_id, observed_at, title, body)
+VALUES (-1, '2000-01-05+00', 't', 'old'),
+       (-1, '2000-01-10+00', 't', E'- [ ] a\n- [x] b\nsee src/app.py and Node.js'),
+       (-1, '2000-01-15+00', 't', 'later');
+
+SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM anchor_features
+    WHERE issue_id = -1 AND body_length = 42
+      AND checkbox_count = 2 AND file_path_count = 1
+) THEN 'ok' ELSE 'FAIL' END AS body_as_of_t;
+
+DELETE FROM issue_texts WHERE issue_id = -1 AND observed_at < '2000-01-11+00';
+INSERT INTO issue_texts (issue_id, observed_at, title, body)
+VALUES (-1, '2000-01-20+00', 't', 'even later');
+
+SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM anchor_features WHERE issue_id = -1 AND body_length = 5
+) THEN 'ok' ELSE 'FAIL' END AS body_fallback_earliest;
 ROLLBACK;
