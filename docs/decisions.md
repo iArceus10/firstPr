@@ -2,7 +2,7 @@
 
 Each entry: decision, then why. Unverified claims are marked **(unverified)**. Add new decisions at the bottom of their section with the milestone tag.
 
-Last updated: 2026-12-27 (mid-M3). Entries tagged (M3) were added in M3 chat 1, (M3b) in chat 2, (M3c) in chat 3, (M3d) in chat 4.
+Last updated: 2026-12-28 (mid-M3). Entries tagged (M3) were added in M3 chat 1, (M3b) in chat 2, (M3c) in chat 3, (M3d) in chat 4, (M3e) in chat 5.
 
 ## 1. Product and architecture
 - **Rank by P(merged PR) = P(available) × P(merged) × P(solvable).** Each factor maps to one model, so the design follows from the math (M0).
@@ -77,7 +77,7 @@ Last updated: 2026-12-27 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 - **Linked PRs: use `closedByPullRequestsReferences`, not `timelineItems`.** Probed on a known case: the field returned PR #22, the timeline had no PR event. Comment-text detection (PR URLs, `#123`) is a second source, to cross-check.
 - **Timeline events** (`AssignedEvent`, `LabeledEvent`, `UnlabeledEvent`) carry timestamps, so partial history can be rebuilt. `timelineItems.totalCount` mixes comments and labels, so split by type.
 - **Label churn** (repeated label/unlabel) suggests active triage. Candidate feature.
-- **Some activity is automated and looks human.** Examples: duplicate "PR opened" comments 5 seconds apart, scheduled "Reviewed against the current rules" comments, command spam. Such comments bump `updatedAt`, which breaks naive recency. `author_type = Bot` returned 0 rows, so automation under personal tokens shows as `User` **(hypothesis)**. Features need text patterns and **human-only recency**.
+- **Some activity is automated and looks human.** Examples: duplicate "PR opened" comments 5 seconds apart, scheduled "Reviewed against the current rules" comments, command spam. Such comments bump `updatedAt`, which breaks naive recency. `author_type = Bot` covers 456 of 3,903 comments (M3e; an earlier 44-comment sample showed 0). Some automation also runs on `User` accounts. Features need **human-only recency**.
 - **`authorAssociation` is relative to the repo.** `OWNER` / `MEMBER` / `COLLABORATOR` are maintainer-like. `CONTRIBUTOR` can occasionally be a hidden maintainer **(unverified)**, so also infer maintainers from behavior (who assigns, who replies to newcomers).
 - **Repo-level features:** `author_is_repo_owner`, stars, repo cold start, GFI count and the fraction of a repo's open issues labeled GFI. A repo with 200 GFIs is likely mass-labeling or automated.
 - **Difficulty features from the body:** length, number of file paths, number of checkboxes, test command present.
@@ -119,6 +119,13 @@ Last updated: 2026-12-27 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 - **7-day rate is at most the 30-day rate on the same anchors, but not comparable across anchor sets (M3b).** A longer window only adds events, yet the early-maturing 7d anchors are a different, earlier subset.
 - **First dry run is a sanity check, not a result (M3b).** 7d: 214 mature, 213 labeled, rate 0.089, from the earliest days, with hard rules not applied. 14d and 30d: 0 mature. Anchors are uneven across days (114 on 12-16, 3,873 on 12-24, none on 12-19 and 12-22), so early labels are a small unrepresentative slice (about 2% of anchors).
 
+- **Human comment = `author_type` not `Bot` (M3e).** It describes who produced the comment, so `/claim` counts. No repeated-text filter, because the most repeated text is a claim. Automation on `User` accounts is accepted noise, size unmeasured. `NULL` type is kept.
+- **`days_since_human_comment` is `NULL` when there is none (M3e),** never 0. It uses `created_at <= t` only and sees only the newest 10 comments per observation.
+- **`author_association` is the issue author's, kept as text (M3e),** because no order between the values has been shown. A comment author's association is the value at first fetch and is not used yet.
+- **`author_is_repo_owner` skipped (M3e).** It disagrees with `author_association = 'OWNER'` on only 18 issues (cause unverified).
+- **Body features (M3e):** `body_length`, `checkbox_count`, `file_path_count` (needs a `/` and a known extension, so `Node.js` does not count). Latest text with `observed_at <= t`, else the earliest.
+- **Repo features (M3e):** `primary_language` from `repos` (accepted leak), `stars` and `days_since_push` from the anchor snapshot, `NULL` when not recorded.
+
 ## 7. Process
 - **Typed by hand, small steps, predict then run, break on purpose.** Understanding over speed.
 - **Git:** `.gitignore` before the first `git add`. Never commit `.env`, data, or models. Branch per milestone, tag `mN-done`, check `git status` and `git diff` before every commit.
@@ -156,3 +163,5 @@ Last updated: 2026-12-27 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 - **Docker wait loop in `daily.bat` not seen retrying (M3b).**
 - **Unlabeled mature anchors (M3c):** issues never seen again stay `NULL`; 3 `pure_brew` rows seen at inspection (cause unverified).
 - **NOT_FOUND ids grew from 3 to 42 (M3c, M3d),** cause unverified.
+- **Body text leak exposure (M3e):** 15,344 of 19,217 anchors read text stored after t. Share actually changed is unverified.
+- **Missing `stars` / push age tracks time (M3e),** a possible train/test mismatch (unverified).

@@ -1,8 +1,8 @@
 # FirstPR: project state
 
 > Read this first, then `docs/decisions.md` (the "why"), then `docs/labeling_guide.md` (label rules), then `src/firstpr/db/schema.sql`.
-> Last updated: 2026-12-27, mid-M3 (branch `m3-labels`, pushed, not merged, not tagged). Last code commit: `cd7b491`.
-> **Start the next chat with "Still to do" step 1a (human-only comment recency and `author_association`).** B20 is settled. The P1 bug list is empty.
+> Last updated: 2026-12-28, mid-M3 (branch `m3-labels`, pushed, not merged, not tagged). Last code commit: `be3c903`.
+> **Start the next chat with "Still to do" step 2 (hand-labeled sanity set).** Step 1 (features) is done. The P1 bug list is empty.
 > The last section, "Open questions / notes", is the owner's personal notes: read it, never edit it.
 
 ## Goal
@@ -27,7 +27,7 @@ Python 3.11, Postgres 16 (Docker, **host port 5433**), httpx, psycopg3, pytest, 
 - **cmd or PowerShell (not Git Bash):** `schtasks`, `Set-ScheduledTask`, `scripts\daily.bat`. Git Bash rewrites `/SC`-style arguments.
 - Docker Desktop must be running for the DB and for the daily job.
 - GitHub token budget: 5,000 GraphQL points per hour.
-- Repo: https://github.com/iArceus10/firstPr (`m3-labels` pushed through `cd7b491`). Push before a new chat so Claude can read the latest code.
+- Repo: https://github.com/iArceus10/firstPr (`m3-labels` pushed through `be3c903`). Push before a new chat so Claude can read the latest code.
 
 ## Milestones
 - [x] M0 hello GitHub (`m0-done`)
@@ -43,6 +43,13 @@ Python 3.11, Postgres 16 (Docker, **host port 5433**), httpx, psycopg3, pytest, 
 - [ ] M9 eval, polish, demo
 
 ## Current state
+
+### Feature checks (M3 chat 5, `anchor_features`, 19,217 rows)
+- `days_since_human_comment` non-null on 3,247. Anchors with `comment_count > 0`: 3,317, none without a stored comment, 41 stored one more than 1 hour after t.
+- Comments by `author_type`: 3,447 `User`, 456 `Bot`.
+- `issues.author_association`: `OWNER` 3,271, `CONTRIBUTOR` 1,020, `MEMBER` 593, `COLLABORATOR` 552, `NONE` 198, no `NULL`.
+- Body: 5,322 anchors with checkboxes, 11,802 with file paths, longest body 39,426 characters. **15,344 anchors (80%) read text stored after t.**
+- `stars` non-null on 3,873. `min(days_since_push)` = -0.0035 days (about 5 minutes, a push during the run).
 
 ### Data (Postgres), latest checks on 2026-12-27
 - `issues` 5,634, all with text; `issue_texts` 5,658 rows (24 newer title or body versions).
@@ -78,7 +85,7 @@ Older counts (2026-12-24/25):
 - `models/baselines.py`: `random_pick`, `newest`, `fewest_claims` (no tie-break yet, B11).
 - `scripts/run_daily.py` + `scripts/daily.bat`: daily job (re-observe, then discover last 3 days, newest slice first, 50 per slice, cap 500, loud failure on silent zero).
 - `docker-compose.yml`: Postgres 16 on host port 5433 with a `pg_isready` healthcheck.
-- SQL: view `anchors`, function `anchor_labels(w)` (maturity rule built in), view `anchor_features` (`age_days`, `comment_count`, `assignee_count`, `closed_unmerged_pr_count`), function `record_issue_text` (new row only when title or body changes).
+- SQL: view `anchors`, function `anchor_labels(w)` (maturity rule built in), view `anchor_features` (`age_days`, `comment_count`, `assignee_count`, `closed_unmerged_pr_count`, `days_since_human_comment`, `author_association`, `body_length`, `checkbox_count`, `file_path_count`, `primary_language`, `stars`, `days_since_push`), function `record_issue_text` (new row only when title or body changes).
 - Tests: 23 pytest tests pass. SQL tests in `tests/sql/` (`test_anchor_labels`, `test_anchors`, `test_issue_texts`, `test_anchor_features`) are **not** run by pytest; run them by hand after any `schema.sql` change.
 
 ### Repo layout (actual)
@@ -167,11 +174,10 @@ Python scripts connect via `DATABASE_URL` in `.env` (port 5433).
 15. **B20 fixed:** stars and `pushed_at` snapshotted (`c1b7740`), title and body versioned in `issue_texts` (`6cf3823`, `ddbc1d0`).
 16. **`anchor_features` view**, first four features (`cd7b491`).
 
+17. **Feature builder step 1 done (M3 chat 5):** human comment recency (`4cc0970`), `author_association` (`1b2c892`), body features (`be19e7e`), language, stars, push age (`be3c903`). `test_anchor_features.sql` has 7 checks, all `ok`.
+
 ### Still to do, in order
-1. Rest of the feature builder, test first:
-   - a. Human-only comment recency and `author_association`. First decide what counts as a human comment; use only comments with `created_at <= t`.
-   - b. Body features (length, checkboxes, file paths) from `issue_texts`: latest version with `observed_at <= t`, else the earliest.
-   - c. `author_is_repo_owner`, `primary_language`, stars and `pushed_at` age (from snapshots, `NULL` for old anchors).
+1. Feature builder: **done** (Done 17). `author_is_repo_owner` was skipped (see `decisions.md` section 6).
 2. Hand-label about 50 issues as available / not available / unsure (sanity set), noise reported honestly.
 3. Time-based split, an issue never spans train and test, per-repo cap (planned 3) in SQL at build time.
 4. Add a deterministic tie-break to `fewest_claims` (B11), then score all baselines. A 7-day dry run is possible now; real 30-day scoring waits for mid-January 2027. Report the label rate at W = 7, 14 and 30.
@@ -206,6 +212,12 @@ I cannot guarantee there are no other bugs. **The P1 list is empty.** Each bug s
 - **B6. Vanished issues are re-requested every run.** NOT_FOUND grew from 3 to 36 (12-26) to 42 (12-27). Deleted or transferred is unverified. Count them, do not label them; add a marker once decided.
 - **B7. Reopened issues stop being watched (unverified).** `reobserve` selects `issues.state = 'OPEN'`.
 - **B19. Discovery sampling is even per time slice, not per issue, and `PER_SLICE=50` / `DISCOVER_CAP=500` are hard-coded.** A 390-issue slice is sampled at 12.8%, a 967-issue slice at 5.2%. With more than 10 slices the cap hits before the oldest slices (the B1 bug in a smaller form). Fix direction in "Still to do" step 5.
+
+- **B22. Automation on `User` accounts counts as human** in `days_since_human_comment` (e.g. `tentoumushii`, `console-mojoadmin`). Size not measured.
+- **B23. Body features use text stored after t on 80% of anchors.** How often that text differs from the text at t is unverified. In M4, compare with and without body features.
+- **B24. `stars` and `days_since_push` are `NULL` for older anchors,** so missingness tracks time. With a time split, train and test may differ in it. Check in M4 (unverified).
+- **B25. `file_path_count` also counts paths inside URLs** (from the regex, not measured).
+- Break-it runs for the four new features (bot filter, `author_association`, text ordering, stars from `repos`) were not shown (unverified).
 
 ### P3: cleanup
 - **B9.** `scripts/test_store.py` (old exploration script) has the same basename as `tests/unit/test_store.py`. `testpaths` hides the clash. Rename the script.
@@ -274,10 +286,10 @@ I cannot guarantee there are no other bugs. **The P1 list is empty.** Each bug s
 - [ ] What exactly does `closedByPullRequestsReferences` cover (closing keywords, sidebar links, both)? Still unverified. Default result includes merged PRs (probe). Capped at 5.
 - [ ] March crawl: 190 fetched, 189 stored. Unverified (maybe B12, not re-checked).
 - [ ] Do all 14 archived-repo issues also appear locked? Check with SQL.
-- [ ] `author_type = Bot` returned 0 rows (44 comments). Hypothesis: automation under personal tokens shows as `User`. Need text-pattern features.
+- [x] `author_type = Bot`. **Resolved:** 456 of 3,903 comments are `Bot` (the old 0-of-44 result came from a small sample). Automation on `User` accounts remains (B22).
 - [ ] Is `CONTRIBUTOR` sometimes a hidden maintainer? Hypothesis only.
 - [ ] `fewest_claims` tie-break (B11).
-- [ ] Is `issues.author_association` populated? Not checked.
+- [x] Is `issues.author_association` populated? **Yes,** no `NULL` in 5,634 issues.
 - [ ] Secondary rate limits (B13).
 - [ ] Per-page cost about 1 point from small samples. Re-measure, including re-observation.
 - [x] Closed issues never appear in search data. **Resolved:** by-id re-observation captures them (250 so far).
@@ -322,9 +334,17 @@ I cannot guarantee there are no other bugs. **The P1 list is empty.** Each bug s
 - **Why is `comment_count` read from the snapshot?** `issues` holds today's value, including comments made after t.
 - **Why did `texts` not grow on the first real run?** No stored title or body had changed. The next daily run showed 24 new versions.
 
+### K. M3 chat 5: features
+- **What is a human comment?** Who produced it, not whether it is useful: `author_type` is not `Bot`. `/claim` and "I'll take this" count.
+- **Why not filter repeated text?** The top repeated text is a claim (39 issues), so a threshold would drop real people.
+- **Why `IS DISTINCT FROM 'Bot'`?** `<> 'Bot'` would silently drop rows with a `NULL` type.
+- **Recency with no human comment?** `NULL`, because 0 would mean "just now".
+- **Why not clamp `days_since_push` with `GREATEST(x, 0)`?** Postgres ignores `NULL` there, so "not recorded" would become 0.
+- **Why fall back to the earliest text?** Otherwise old anchors would show an empty body.
+
 ## Known data biases
-- Stars and `pushed_at` are `NULL` in snapshots before 2026-12-27.
-- Anchors older than the first stored text version use that later copy (accepted leak, size unverified).
+- Stars and `pushed_at` are `NULL` in snapshots before they were first recorded (B20), so only 3,873 of 19,217 anchors have them.
+- Anchors older than the first stored text version use that later copy (accepted leak: 80% of anchors exposed, share actually changed unverified).
 - `primary_language` is today's value (accepted leak, unverified how often it changes).
 - Each early crawl slice took the first 300 results in GitHub's default order, not a random sample.
 - **Daily discovery now samples evenly per time slice, not per issue** (B19): newest slices first, 50 per slice, cap 500. Slices with fewer issues are sampled more densely.
@@ -850,5 +870,66 @@ The new text storage works on real data. All 5,634 issues have text, and 5,658 r
 Done: B20 (stars, pushed_at and text versions) and the first anchor_features view, with 19,217 features for 19,217 anchors and 425 of them showing an abandoned PR.
 Open: B6 (NOT_FOUND at 42), B19 (discovery cap), and the test_anchor_labels.sql check that shows nothing on an empty database.
 Next: human-only comment recency and author_association, then body features.
+
+What counts as a human comment? "Human" should describe who produced the comment, not whether it's useful.
+
+Comment	Human?	Why
+author_type = 'Bot'	No	GitHub says so
+Automation on a personal account (same long text across many issues)	No	It fakes activity
+/claim, /assign, "can I work on this?"	Yes	A person showing interest
+Maintainer replies	Yes	Who replied can be a separate feature later
+Deleted author (NULL)	Yes (unverified)	Nothing shows it was automated
+
+The second row is the only hard one, so look at the data before picking a threshold.
+
+1. Why not drop /claim as noise?
+A fresh claim is real evidence that someone may be working on it. Dropping it would make a contested issue look quiet.
+
+2. If we flag "same text on 5+ issues", which comments may we count?
+Only those with created_at <= t. Otherwise later repeats change how an old comment is classified, which leaks the future.
+
+3. What should recency be when there is no human comment?
+NULL, not 0, since 0 would mean "just now". LightGBM handles missing values. NULL can also mean the newest 10 were all automated and an older human comment was never stored.
+
+4. Is a comment's author_association point-in-time?
+Not always. It is the value when we first fetched the comment, so for stored_late rows it could reflect a PR merged after t. The third query shows how many anchors are exposed. The 
+
+My prediction of no Bot rows was wrong: there are 456 of 3,903. The older "0 Bot rows" note is out of date, so we'll fix it at the next docs update.
+
+Repetition can't separate bots from people. The top repeated text is a claim ("I'm working on this one now", 39 issues), and a threshold would delete it. Some User accounts do look automated (tentoumushii, console-mojoadmin).
+Coverage is good. No anchor with comments is missing them. 41 of 3,317 (1.2%) stored one late, which affects comment author_association but not created_at, so recency is safe.
+
+Proposed rule (v1): human means author_type is not Bot. Automation on personal accounts stays as known noise. It looks small in this output, but I haven't measured its full size. Say so if you'd rather filter it now.
+
+Question: why not c.author_type <> 'Bot'?
+Answer: for a NULL type, <> gives unknown, so the row would be silently dropped. IS DISTINCT FROM keeps it.
+
+4cc0970 looks good. All 19,217 anchors kept their row, 3,247 have a human comment time, and the smallest value is about 6.5 seconds, so nothing comes from after t. I didn't see the break-it run for the bot filter, so if you skipped it, do it now (remove the IS DISTINCT FROM 'Bot' line, reapply, expect FAIL, restore, reapply).
+
+Why may this come from issues, when comment_count may not?
+UPSERT_ISSUE never updates author_association, so it holds the first value we saw. comment_count is overwritten on every run.
+
+Why keep the text instead of ranking it as 0, 1, 2?
+A ranking assumes an order we haven't shown. LightGBM can treat it as a category.
+
+1a is done and pushed (1b2c892). author_association has no NULLs across 5,634 issues: OWNER 3,271, CONTRIBUTOR 1,020, MEMBER 593, COLLABORATOR 552, NONE 198. My guess that NONE would be common was wrong. 58% of these issues were opened by the repo owner, so author_is_repo_owner in 1c may largely duplicate this.
+
+1b: body features
+
+We'll add body_length, checkbox_count and file_path_count, using the latest text at or before t, else the earliest copy. A "file path" needs a / and a known extension, so Node.js doesn't count.
+
+Question
+
+Why can't a plain WHERE x.observed_at <= a.t do the job?
+Anchors older than the first stored copy would get no text and show a length of 0, which looks like an empty issue.
+
+be19e7e is in, with all five checks ok and 19,217 rows. I didn't see the break-it run for the text ordering, so run it if you skipped it.
+
+The leak is wide in exposure: 15,344 of 19,217 anchors (80%) read text stored after t. That doesn't mean 80% have wrong text. We caught only 24 newer versions across 5,634 issues, but over a very short window, so the real edit rate is still unknown. Note it in the docs, and compare results with and without body features in M4.
+
+Question
+
+Why might min(days_since_push) be slightly negative?
+observed_at is set when the run starts, so a push during the run lands just after t. A few minutes is negligible. Don't clamp it with GREATEST(x, 0), because Postgres ignores NULL there and would turn "not recorded" into 0.
 
 I left here 
