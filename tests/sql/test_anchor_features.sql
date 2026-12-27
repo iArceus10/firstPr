@@ -23,4 +23,10 @@ SELECT CASE WHEN EXISTS (
     SELECT 1 FROM anchor_features
     WHERE issue_id = -1 AND days_since_human_comment = 4
 ) THEN 'ok' ELSE 'FAIL' END AS human_recency;
+UPDATE issues SET author_association = 'OWNER' WHERE id = -1;
+
+SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM anchor_features
+    WHERE issue_id = -1 AND author_association = 'OWNER'
+) THEN 'ok' ELSE 'FAIL' END AS issue_author_association;
 ROLLBACK;

@@ -166,7 +166,8 @@ SELECT a.issue_id,
         FROM comments c
         WHERE c.issue_id = a.issue_id
           AND c.created_at <= a.t
-          AND c.author_type IS DISTINCT FROM 'Bot') AS days_since_human_comment          
+          AND c.author_type IS DISTINCT FROM 'Bot') AS days_since_human_comment,
+          i.author_association
 FROM anchors a
 JOIN issues i ON i.id = a.issue_id
 JOIN issue_snapshots s ON s.issue_id = a.issue_id AND s.observed_at = a.t;
