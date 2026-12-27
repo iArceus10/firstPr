@@ -1,8 +1,8 @@
 # FirstPR: project state
 
 > Read this first, then `docs/decisions.md` (the "why"), then `docs/labeling_guide.md` (label rules), then `src/firstpr/db/schema.sql`.
-> Last updated: 2026-12-26, mid-M3 (branch `m3-labels`, pushed, not merged, not tagged). Last code commit: `dea7f62`.
-> **Start the next chat with "Still to do" step 1 in "M3 progress and plan" (the feature builder).** Settle B20 (not point-in-time columns) first. The P1 bug list is empty.
+> Last updated: 2026-12-27, mid-M3 (branch `m3-labels`, pushed, not merged, not tagged). Last code commit: `cd7b491`.
+> **Start the next chat with "Still to do" step 1a (human-only comment recency and `author_association`).** B20 is settled. The P1 bug list is empty.
 > The last section, "Open questions / notes", is the owner's personal notes: read it, never edit it.
 
 ## Goal
@@ -27,7 +27,7 @@ Python 3.11, Postgres 16 (Docker, **host port 5433**), httpx, psycopg3, pytest, 
 - **cmd or PowerShell (not Git Bash):** `schtasks`, `Set-ScheduledTask`, `scripts\daily.bat`. Git Bash rewrites `/SC`-style arguments.
 - Docker Desktop must be running for the DB and for the daily job.
 - GitHub token budget: 5,000 GraphQL points per hour.
-- Repo: https://github.com/iArceus10/firstPr (pushed up to M2; M3 commits are local until you run `git push origin m3-labels`, so push before a new chat if Claude should read M3 code from GitHub).
+- Repo: https://github.com/iArceus10/firstPr (`m3-labels` pushed through `cd7b491`). Push before a new chat so Claude can read the latest code.
 
 ## Milestones
 - [x] M0 hello GitHub (`m0-done`)
@@ -44,7 +44,11 @@ Python 3.11, Postgres 16 (Docker, **host port 5433**), httpx, psycopg3, pytest, 
 
 ## Current state
 
-### Data (Postgres), latest checks on 2026-12-26
+### Data (Postgres), latest checks on 2026-12-27
+- `issues` 5,634, all with text; `issue_texts` 5,658 rows (24 newer title or body versions).
+- `anchors` = `anchor_features` = 19,217; 425 anchors have `closed_unmerged_pr_count > 0`.
+- Re-observation: 4,134 open ids requested, 42 NOT_FOUND. Daily run at 11:44 UTC discovered 500 (window 9,253).
+- Counts below are from 2026-12-26 or earlier.
 - Re-observation run: 4,227 open ids requested, 36 NOT_FOUND, 4,191 snapshots written, all with flags (42 locked, 40 archived).
 - `anchors`: 18,061 before the hard rules, 15,344 after.
 - 7d labels after the rules: 1,092 mature, 1,089 labeled, rate 0.041 (before the rules: 1,275 / 1,272 / 0.048). Sanity check only.
@@ -61,12 +65,12 @@ Older counts (2026-12-24/25):
 - `issue_pull_requests`: 25 rows at the first check (14 OPEN, 10 CLOSED unmerged, 1 MERGED), more since.
 
 ### Tables and views
-`repos`, `issues`, `comments`, `issue_snapshots` (with `merged_pr_count`, `state_reason`, `locked`, `is_archived`), `issue_pull_requests`, view `anchors`, function `anchor_labels(w INTERVAL)`. See `src/firstpr/db/schema.sql`.
+`repos`, `issues`, `comments`, `issue_snapshots` (with `merged_pr_count`, `state_reason`, `locked`, `is_archived`, `stargazer_count`, `pushed_at`), `issue_pull_requests`, `issue_texts`, views `anchors` and `anchor_features`, functions `anchor_labels(w INTERVAL)` and `record_issue_text(...)`. See `src/firstpr/db/schema.sql`.
 
 ### Code that works
 - `ingestion/github_client.py`: GraphQL client, retries with backoff, sleeps when rate limit is low, `GitHubError(errors)`, opt-in `allow_not_found` for partial results.
 - `ingestion/crawler.py`: shared `BASE_Q`, search query (`includeClosedPrs: true`, PR ids and timestamps, `stateReason`), pagination, `window_query(base_q, start, end)` (public, single source of the query string), `slice_queries(..., newest_first=False)` date-slicing past the 1000 cap, `count_issues`.
-- `ingestion/store.py`: upserts repos, issues, last 10 comments, PR rows, and a snapshot per issue.
+- `ingestion/store.py`: upserts repos, issues, last 10 comments, PR rows, a snapshot per issue (now with stars and `pushed_at`), and calls `record_issue_text`.
 - `ingestion/run.py`: `crawl(base_q, start, end, max_issues, per_slice, newest_first)` (commits per page, `seen` counts stored non-null nodes only), `check_discovery(window_count, discovered)` raises on a silent zero.
 - `ingestion/reobserve.py`: by-id query (`nodes(ids:)`), field list sliced out of `SEARCH` (guarded by a test).
 - `ingestion/reobserve_run.py`: re-observes all `OPEN` issues in batches of 50, counts not-found ids.
@@ -74,8 +78,8 @@ Older counts (2026-12-24/25):
 - `models/baselines.py`: `random_pick`, `newest`, `fewest_claims` (no tie-break yet, B11).
 - `scripts/run_daily.py` + `scripts/daily.bat`: daily job (re-observe, then discover last 3 days, newest slice first, 50 per slice, cap 500, loud failure on silent zero).
 - `docker-compose.yml`: Postgres 16 on host port 5433 with a `pg_isready` healthcheck.
-- SQL: view `anchors` (earliest OPEN snapshot per issue per UTC day, then hard rules on that snapshot) and function `anchor_labels(w)` (1, 0 or NULL per anchor, maturity rule built in).
-- Tests: 21 pytest tests pass. SQL tests `tests/sql/test_anchor_labels.sql` (4 cases) and `test_anchors.sql` (5 cases) are **not** run by pytest; run them by hand after any `schema.sql` change.
+- SQL: view `anchors`, function `anchor_labels(w)` (maturity rule built in), view `anchor_features` (`age_days`, `comment_count`, `assignee_count`, `closed_unmerged_pr_count`), function `record_issue_text` (new row only when title or body changes).
+- Tests: 23 pytest tests pass. SQL tests in `tests/sql/` (`test_anchor_labels`, `test_anchors`, `test_issue_texts`, `test_anchor_features`) are **not** run by pytest; run them by hand after any `schema.sql` change.
 
 ### Repo layout (actual)
 ```
@@ -90,7 +94,7 @@ firstpr/
     filtering/   rules.py load.py
     models/      baselines.py
   tests/unit/    test_rules.py test_store.py test_reobserve.py test_github_client.py test_crawler.py test_run.py
-  tests/sql/     test_anchor_labels.sql test_anchors.sql
+  tests/sql/     test_anchor_labels.sql test_anchors.sql test_issue_texts.sql test_anchor_features.sql
 ```
 
 ### Daily job (how it works)
@@ -109,9 +113,11 @@ python scripts/run_crawl.py       # crawl more (edit dates/caps in the script)
 python scripts/run_reobserve.py   # re-observe all open issues by id
 python scripts/run_daily.py       # what the scheduler runs
 python scripts/apply_rules.py     # rejection counts
-pytest -q                         # 21 tests
+pytest -q                         # 23 tests
 docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U firstpr -d firstpr < tests/sql/test_anchor_labels.sql
 docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U firstpr -d firstpr < tests/sql/test_anchors.sql
+docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U firstpr -d firstpr < tests/sql/test_issue_texts.sql
+docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U firstpr -d firstpr < tests/sql/test_anchor_features.sql
 git --no-pager diff --staged      # avoids the less pager
 ```
 Windows (cmd or PowerShell, not Git Bash):
@@ -158,9 +164,14 @@ Python scripts connect via `DATABASE_URL` in `.env` (port 5433).
 12. **B18 fixed:** each snapshot stores `locked` and `is_archived` (`b9bd12e`).
 13. **Label bug fixed:** a close after t+w now gives `ghost = 0` instead of NULL (`265a230`).
 14. **Hard rules per anchor** in the `anchors` view (`dea7f62`).
+15. **B20 fixed:** stars and `pushed_at` snapshotted (`c1b7740`), title and body versioned in `issue_texts` (`6cf3823`, `ddbc1d0`).
+16. **`anchor_features` view**, first four features (`cd7b491`).
 
 ### Still to do, in order
-1. Feature builder (first settle B20): issue, repo, comment-pattern features, **human-only recency**, `closed_unmerged_pr_count` (PRs with `created_at <= t` and `closed_at <= t`), difficulty features from the body. Old snapshots lack `merged_pr_count` (B4), so read PR counts from `issue_pull_requests`.
+1. Rest of the feature builder, test first:
+   - a. Human-only comment recency and `author_association`. First decide what counts as a human comment; use only comments with `created_at <= t`.
+   - b. Body features (length, checkboxes, file paths) from `issue_texts`: latest version with `observed_at <= t`, else the earliest.
+   - c. `author_is_repo_owner`, `primary_language`, stars and `pushed_at` age (from snapshots, `NULL` for old anchors).
 2. Hand-label about 50 issues as available / not available / unsure (sanity set), noise reported honestly.
 3. Time-based split, an issue never spans train and test, per-repo cap (planned 3) in SQL at build time.
 4. Add a deterministic tie-break to `fewest_claims` (B11), then score all baselines. A 7-day dry run is possible now; real 30-day scoring waits for mid-January 2027. Report the label rate at W = 7, 14 and 30.
@@ -187,10 +198,12 @@ I cannot guarantee there are no other bugs. **The P1 list is empty.** Each bug s
 - **B18** `locked` and `is_archived` were not point-in-time. Fixed for new snapshots. Old rows are NULL and pass the rules.
 - **Label gap** (no number): issues closed after t+w were NULL, not 0. Found by reading the SQL, confirmed on 4 real anchors, fixed.
 
+### Closed in M3 chat 4
+- **B20** feature sources not point-in-time. `author_association` was never overwritten (checked in `store.py` and git history). Stars and `pushed_at` are snapshotted, title and body versioned, `primary_language` leak accepted.
+
 ### P2: fix before or while building features and labels
-- **B20. Some feature sources are not point-in-time.** `title`, `body`, `author_association` on `issues`, and `stargazer_count`, `pushed_at`, `primary_language` on `repos`, are not snapshotted (`title`, `body` and the repo columns are overwritten by upsert). Using them for old anchors can leak the present. Found by reading `schema.sql` and `store.py`.
 - **B4. `linked_pr_count` changed meaning (unverified).** `open_pr_count` has been computed the same way (`state == "OPEN"`) since the first snapshot code (verified in git history). Old snapshots lack `merged_pr_count`. Since `includeClosedPrs`, closed PRs could fill the `first: 5` slots and hide an open one (not observed). Use `issue_pull_requests` for PR features.
-- **B6. Vanished issues are re-requested every run.** NOT_FOUND grew from 3 to 36 ids (2026-12-26). Deleted or transferred is unverified. Count them, do not label them; add a marker once decided.
+- **B6. Vanished issues are re-requested every run.** NOT_FOUND grew from 3 to 36 (12-26) to 42 (12-27). Deleted or transferred is unverified. Count them, do not label them; add a marker once decided.
 - **B7. Reopened issues stop being watched (unverified).** `reobserve` selects `issues.state = 'OPEN'`.
 - **B19. Discovery sampling is even per time slice, not per issue, and `PER_SLICE=50` / `DISCOVER_CAP=500` are hard-coded.** A 390-issue slice is sampled at 12.8%, a 967-issue slice at 5.2%. With more than 10 slices the cap hits before the oldest slices (the B1 bug in a smaller form). Fix direction in "Still to do" step 5.
 
@@ -201,6 +214,7 @@ I cannot guarantee there are no other bugs. **The P1 list is empty.** Each bug s
 - **B13.** Secondary rate limits are not handled. Point cost of re-observation (now about 2,000 issues) and of 500-issue discovery was never measured. `_wait_if_low` only runs after a successful response.
 - **B14.** One `MERGED` PR is linked to a still-open issue. Not examined. It could be a feature or a hard rule.
 - **B15.** Data counts in this file are stale after any run. Re-measure with the SQL above.
+- **B21.** `test_anchor_labels.sql` returns 0 rows, with no FAIL, on an empty database, because maturity uses the newest snapshot in the whole table. On the real DB expect 4 rows.
 
 ## Open questions (Q&A log and unresolved checks)
 
@@ -300,7 +314,18 @@ I cannot guarantee there are no other bugs. **The P1 list is empty.** Each bug s
 - **Why is a close after t+w a 0?** It proves the issue was open at t+w. PR and close-in-window branches come first, so they still win. Reopened issues could hide an earlier close (B7, unverified).
 - **Why filter after picking the day's earliest snapshot?** The anchor stays the first observation of the day; if it fails the rules, the day is dropped.
 
+### J. M3 chat 4: point-in-time features
+- **Was `author_association` really a leak?** No. The upsert never updates it, so it is frozen at first sight.
+- **Why not use today's `pushed_at` for old anchors?** A merge after t moves it, which leaks the outcome.
+- **Why version text only on change?** Bodies are large and rarely differ between runs.
+- **Why copy existing text from `issues` once?** Closed issues are never re-observed, so they would have none.
+- **Why is `comment_count` read from the snapshot?** `issues` holds today's value, including comments made after t.
+- **Why did `texts` not grow on the first real run?** No stored title or body had changed. The next daily run showed 24 new versions.
+
 ## Known data biases
+- Stars and `pushed_at` are `NULL` in snapshots before 2026-12-27.
+- Anchors older than the first stored text version use that later copy (accepted leak, size unverified).
+- `primary_language` is today's value (accepted leak, unverified how often it changes).
 - Each early crawl slice took the first 300 results in GitHub's default order, not a random sample.
 - **Daily discovery now samples evenly per time slice, not per issue** (B19): newest slices first, 50 per slice, cap 500. Slices with fewer issues are sampled more densely.
 - Event repos (e.g. `opencodeiiita/*`) with bursts of `/claim` comments are over-represented in early samples. Closes are also concentrated in a few event repos (Aframp, Soroban-Cookbook, ...), which makes the per-repo cap more important.
@@ -790,5 +815,40 @@ Status
 Done: B18 (flags snapshotted), the closed-after-window label fix, and hard rules per anchor. 21 pytest tests pass.
 Open: NOT_FOUND ids went from 3 to 36 (B6, cause unverified). The SQL tests in tests/sql/ don't run under pytest, so run them by hand after any schema.sql change.
 Next: "Still to do" step 2, the feature builder, using only data known at t.
+
+B20 decision
+
+store.py shows that B20 is partly wrong: author_association is not overwritten. It isn't in the upsert's update list, and I found no version in git history that updated it.
+
+Column	Decision	Why
+author_association	Keep, no change	Frozen at first sight, so known by every anchor
+stargazer_count, pushed_at	Snapshot now; NULL for older anchors	A merge after t moves pushed_at, which leaks the outcome
+title, body	Version on change (next commit); older anchors use the earliest stored copy	Accepted leak for old anchors, size unverified
+primary_language	Accept the leak	Rarely changes (unverified)
+
+First feature set
+Now: age_days, comment_count, assignee_count, closed_unmerged_pr_count.
+Next: human-only comment recency and author_association.
+After text versioning: body length, checkboxes, file paths.
+
+Question: should the two counts match? Answer: yes, because every fetched repo has a star count.
+
+Question: why copy from issues when the next run would store text anyway? Answer: closed issues are never re-observed, so they would get no text at all.
+
+Question: what breaks if this call sits above the UPSERT_ISSUE call? Answer: a new issue fails the foreign key, because its issues row doesn't exist yet. The fake connection wouldn't catch that.
+
+Expect issues_with_text to stay at 4,964 and texts to be slightly higher, one extra row per edit since we last stored that issue. A discovery run in between would raise both.
+
+The texts count didn't move, so my "slightly higher" prediction was wrong. 86 fewer issues were requested than last time (4,134 vs 4,220), which fits closes recorded by the previous run. The unit test shows the call is made and the run finished without SQL errors, so no stored title or body appears to have changed since we last saved it.
+
+Commit part 2 with the commands above. For a free check after tonight's run, compare the two counts again before rerunning schema.sql, whose backfill would hide a gap. Newly discovered issues should have text rows too.
+
+Question: why is comment_count read from the snapshot and not from issues? Answer: issues holds today's value, which includes comments made after t.
+
+The new text storage works on real data. All 5,634 issues have text, and 5,658 rows means 24 newer title or body versions were caught. That settles my wrong prediction: the earlier run just had no changes to record. B20 is closed.
+
+Done: B20 (stars, pushed_at and text versions) and the first anchor_features view, with 19,217 features for 19,217 anchors and 425 of them showing an abandoned PR.
+Open: B6 (NOT_FOUND at 42), B19 (discovery cap), and the test_anchor_labels.sql check that shows nothing on an empty database.
+Next: human-only comment recency and author_association, then body features.
 
 I left here 

@@ -2,7 +2,7 @@
 
 Each entry: decision, then why. Unverified claims are marked **(unverified)**. Add new decisions at the bottom of their section with the milestone tag.
 
-Last updated: 2026-12-26 (mid-M3). Entries tagged (M3) were added in M3 chat 1, (M3b) in chat 2, (M3c) in chat 3.
+Last updated: 2026-12-27 (mid-M3). Entries tagged (M3) were added in M3 chat 1, (M3b) in chat 2, (M3c) in chat 3, (M3d) in chat 4.
 
 ## 1. Product and architecture
 - **Rank by P(merged PR) = P(available) × P(merged) × P(solvable).** Each factor maps to one model, so the design follows from the math (M0).
@@ -36,6 +36,9 @@ Last updated: 2026-12-26 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 - **`anchor_labels(w INTERVAL)` SQL function, not a view (M3b).** A view cannot take W. Returns `(issue_id, t, ghost)` with `ghost` 1, 0 or `NULL`. Only anchors with `t + w <= latest observation` appear (maturity rule). Semantics are in `docs/labeling_guide.md` section 7.
 - **`issue_snapshots` gained `locked` and `is_archived` (M3c, B18),** with no default, so older rows stay `NULL` ("not recorded").
 - **Postgres healthcheck (M3b).** `pg_isready` every 5 s, 12 retries, so `docker compose up -d --wait` waits for "ready", not just "started". Data lives in the named volume `pgdata` and survives container recreation (verified).
+- **`issue_snapshots` gained `stargazer_count` and `pushed_at` (M3d, B20),** no default, so older rows stay `NULL`. A merge after t moves `pushed_at`, so today's value must never be used for an old anchor.
+- **`issue_texts`, key `(issue_id, observed_at)` (M3d, B20).** `record_issue_text` adds a row only when title or body differs from the latest version (`IS NOT DISTINCT FROM`, so an empty body is not re-stored). Text already held was copied once from `issues`, because closed issues are never re-observed.
+- **`anchor_features` view (M3d).** One row per anchor. Counts come from the anchor snapshot, not from `issues`. Abandoned PRs need `created_at <= t`, `closed_at <= t` and not merged.
 
 ## 3. Ingestion
 - **GraphQL, not REST.** We name exactly the fields we need and cost fewer points.
@@ -98,6 +101,7 @@ Last updated: 2026-12-26 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 
 ## 6. Modeling principles (apply from M3 on)
 - **Labels come from outcomes; features come from what was known at the time.** If a label rule uses a feature, the model rediscovers the rule (label leakage) and looks falsely brilliant.
+- **Point-in-time rule per source (M3d, B20).** `author_association`: keep, it is never updated after first insert. Stars, `pushed_at`: snapshot, `NULL` before. Title, body: versioned; a feature reads the latest version with `observed_at <= t`, else the earliest (accepted leak for old anchors, size unverified). `primary_language`: leak accepted, rarely changes (unverified).
 - **Time-based train/test splits only,** never random. Random splits leak the future.
 - **Our crawl only sees open issues,** so it cannot observe outcomes by itself. We need re-observation by id and/or GH Archive.
 - **Weak labels are noisy.** Hand-label a sample, write `docs/labeling_guide.md`, and report the noise honestly.
@@ -121,6 +125,7 @@ Last updated: 2026-12-26 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 - **Docs are the memory:** `PROJECT.md` (state) and `docs/decisions.md` (why) are updated at the end of every session and pasted or attached into every new chat.
 - **pytest only collects `tests/` (M3).** `testpaths = ["tests"]` in `pyproject.toml`, because `scripts/test_store.py` and `tests/unit/test_store.py` clashed on basename. Rename the script (open item B9).
 - **SQL logic is tested with SQL (M3c).** `tests/sql/*.sql` insert fake rows (negative ids, year 2000) inside a transaction, compare, and `ROLLBACK`. Run by hand; pytest does not collect them.
+- **An SQL test must FAIL, not print nothing, when its rows are missing (M3d).** `test_anchor_labels.sql` returns 0 rows on an empty database (B21).
 - **Shells on Windows (M3).** Git Bash for git, python, pytest, docker compose. cmd or PowerShell for `schtasks`, `Set-ScheduledTask` and `scripts\daily.bat`, since Git Bash rewrites `/SC`-style arguments.
 - **Tests must run the real function (M3).** A lost `return` in `run_query` passed 11 tests because they patched around it; `test_github_client.py` caught it on its first run. When editing, show the full end state of the function so lines are not lost.
 - **Wrong predictions are information, not failures (M3).** Examples: closed issues appeared where we predicted OPEN; `discovered` was 0 because of a typo; 500 not a few dozen.
@@ -135,8 +140,8 @@ Last updated: 2026-12-26 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 - Only `good first issue`-labeled, open issues so far.
 - ~1,162 issues is a small sample, so findings (e.g. old issues have more comments and assignees) are suggestive, not proven.
 - Comment-derived features see only the newest 10 comments per issue.
-- **Daily discovery takes the oldest slice first (M3, bug B1).** The cap of 500 hit inside the oldest slice of a 6,831-issue window, so the newest issues are never reached.
-- **Scheduled task unconfirmed (M3, bug B2).** Not yet seen writing its own block in `logs/daily.log`. No failure alert exists.
+- **Daily discovery took the oldest slice first (B1).** Fixed in M3b (see section 3).
+- **Scheduled task (B2).** Confirmed in M3b. No failure alert exists.
 - **Vanished and reopened issues (M3).** 3 vanished ids are re-requested every run; reopened issues are not re-watched.
 - **`ISSUE_FIELDS` is sliced from `SEARCH` by string search (M3).** Editing the tail of `SEARCH` can break the by-id query silently.
 - **Snapshot semantics changed in M3.** Old snapshots lack `merged_pr_count` and `state_reason`, and `linked_pr_count` may differ **(unverified)**.
@@ -144,10 +149,10 @@ Last updated: 2026-12-26 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 - **Still a tiny sample.** Only good-first-issue open issues, a few thousand out of about 69,000 created in 60 days. Re-observation only watches issues we already hold.
 - **Secondary rate limits unhandled; re-observation point cost unmeasured.**
 - **`locked` and `is_archived` are `NULL` before 2026-12-26 (M3c),** so old anchors are not filtered on them.
-- **Other columns are not point-in-time (M3c, B20):** title, body, author association, stars, `pushed_at`, language. Decide before building features.
+- **B20 handled (M3d).** Remaining leaks: old-anchor title and body, `primary_language` (see section 6).
 - **B19: discovery cap and per-slice size are hard-coded, sampling is per time slice (M3b).** See section 3.
 - **Anchor days are uneven and have gaps (M3b).** 12-19 and 12-22 have no anchors (cause unverified, laptop off likely); 12-24 has 3,873 versus 114 on 12-16. Most anchors are recent and mature last.
 - **Closes are concentrated in a few event repos (M3b).** Aframp 23, Soroban-Cookbook 16 and 15, sonic-3d-viewer 11, mirabase 9 of 250 closed. Makes the per-repo cap more important.
 - **Docker wait loop in `daily.bat` not seen retrying (M3b).**
 - **Unlabeled mature anchors (M3c):** issues never seen again stay `NULL`; 3 `pure_brew` rows seen at inspection (cause unverified).
-- **NOT_FOUND ids grew from 3 to 36 (M3c),** cause unverified.
+- **NOT_FOUND ids grew from 3 to 42 (M3c, M3d),** cause unverified.
