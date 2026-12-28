@@ -1,9 +1,9 @@
 issue_id,url,t_utc,due_utc,claimed_at_t,hand_label,note
-2730539959,https://github.com/Stillpoint-Software/hyperbee.expressions/issues/23,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,,,
-6718154829,https://github.com/englib-community/Englib/issues/2,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,,,
-5413509154,https://github.com/bablsoft/accessflow/issues/977,2026-12-17 19:08:55.134837,2026-12-24 19:08:55.134837,,,
-6718687362,https://github.com/St-Gonne/visual-speaker-lab/issues/1,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,,,
-6718509562,https://github.com/voidxpurple/vacant/issues/100,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,,,
+2730539959,https://github.com/Stillpoint-Software/hyperbee.expressions/issues/23,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,no,not_available,"closed as not planned Dec 24"
+6718154829,https://github.com/englib-community/Englib/issues/2,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,no,available,"closed as completed Dec 27 (after due)"
+5413509154,https://github.com/bablsoft/accessflow/issues/977,2026-12-17 19:08:55.134837,2026-12-24 19:08:55.134837,no,not_available,"closed in PR #1561 Dec 22 15:15 IST"
+6718687362,https://github.com/St-Gonne/visual-speaker-lab/issues/1,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,no,not_available,"PR #7 linked Dec 22 13:31 IST"
+6718509562,https://github.com/voidxpurple/vacant/issues/100,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,no,not_available,"self-assigned Dec 22, PR #501 closed Dec 23 (blocked by #98)"
 3714643361,https://github.com/emersonsmall/terminator-analyser/issues/16,2026-12-17 19:09:57.431201,2026-12-24 19:09:57.431201,,,
 6718316514,https://github.com/mkarliner/ThingStudio/issues/31,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,,,
 4049410201,https://github.com/alchemmist/lazy-tmux/issues/49,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,,,
