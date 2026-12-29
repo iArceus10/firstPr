@@ -4,48 +4,48 @@ issue_id,url,t_utc,due_utc,claimed_at_t,hand_label,note
 5413509154,https://github.com/bablsoft/accessflow/issues/977,2026-12-17 19:08:55.134837,2026-12-24 19:08:55.134837,no,not_available,"closed in PR #1561 Dec 22 15:15 IST"
 6718687362,https://github.com/St-Gonne/visual-speaker-lab/issues/1,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,no,not_available,"PR #7 linked Dec 22 13:31 IST"
 6718509562,https://github.com/voidxpurple/vacant/issues/100,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,no,not_available,"self-assigned Dec 22, PR #501 closed Dec 23 (blocked by #98)"
-3714643361,https://github.com/emersonsmall/terminator-analyser/issues/16,2026-12-17 19:09:57.431201,2026-12-24 19:09:57.431201,,,
-6718316514,https://github.com/mkarliner/ThingStudio/issues/31,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,,,
-4049410201,https://github.com/alchemmist/lazy-tmux/issues/49,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,,,
-6916064905,https://github.com/tung1883/termux-rs/issues/1,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-4054685065,https://github.com/dunkelziffer/test_freeze/issues/4,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,,,
-6719235927,https://github.com/nextcloud/server/issues/67307,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,,,
-2730870137,https://github.com/webxdc/webxdc-dev/issues/66,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,,,
-6917678831,https://github.com/Lumen-Browser/Lumen-Browser/issues/1,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-6919557574,https://github.com/tigrisloop/dockhaven/issues/13,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-5411453107,https://github.com/Bilex95/daily-craft/issues/63,2026-12-17 19:08:55.134837,2026-12-24 19:08:55.134837,,,
-4053096926,https://github.com/koollich/urban-octo-computing-machine/issues/3,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,,,
-6916368387,https://github.com/pacific-enso-open/enso-2027-initiative/issues/4,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-6918165434,https://github.com/JabRef/jabref/issues/18086,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-6918665058,https://github.com/AIKitLLC/rul-sqlite/issues/84,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-6918741578,https://github.com/macarronesc/invade.io/issues/81,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-4052785500,https://github.com/pharo-project/pharo/issues/19405,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,,,
-6918666445,https://github.com/AIKitLLC/rul-sqlite/issues/86,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-4053345703,https://github.com/rice-ai-alignment/AmongI/issues/7,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,,,
-2730902612,https://github.com/Noodulz/CVDex/issues/28,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,,,
-6709140773,https://github.com/kiloumanjaro/packet-sprint/issues/9,2026-12-16 18:52:18.692889,2026-12-23 18:52:18.692889,,,
-5412896744,https://github.com/Solvely-Colin/ClawOS/issues/91,2026-12-17 19:08:55.134837,2026-12-24 19:08:55.134837,,,
-4051571147,https://github.com/modelint/PyRAL/issues/2,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,,,
-6919599144,https://github.com/Dash10107/dsa-cheatsheet/issues/116,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-6709358576,https://github.com/aethersdr/AetherSDR/issues/7675,2026-12-16 18:52:18.692889,2026-12-23 18:52:18.692889,,,
-6916202288,https://github.com/realcdh/regex-recall/issues/20,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-6916034237,https://github.com/getsotto/sotto-authenticator/issues/248,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-2729056482,https://github.com/tgstation/tgstation/issues/88449,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,,,
-5416808550,https://github.com/marconvcm/sony-device-center/issues/14,2026-12-17 19:08:55.134837,2026-12-24 19:08:55.134837,,,
-6918705782,https://github.com/lingdojo/kana-dojo/issues/35331,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-3714944352,https://github.com/qboson/kaiwu-pytorch-plugin/issues/69,2026-12-17 19:09:57.431201,2026-12-24 19:09:57.431201,,,
-6918751591,https://github.com/FarukValjevac/stackexpiry/issues/227,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-5409836609,https://github.com/shamilahmdt/quickplay-zone/issues/59,2026-12-17 19:08:55.134837,2026-12-24 19:08:55.134837,,,
-6918753766,https://github.com/FarukValjevac/stackexpiry/issues/229,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-2731053958,https://github.com/ruby-ui/web/issues/149,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,,,
-6916126598,https://github.com/Shekosheyar/promptduel/issues/12,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-4049908600,https://github.com/rupampw007-droid/METALLIX-2026/issues/2,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,,,
-2729580139,https://github.com/gccci/randomCatFacts/issues/282,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,,,
-6914906197,https://github.com/Berserk-hub150/skillhawk/issues/310,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-4051893497,https://github.com/d87skg/agent-core-temp/issues/6,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,,,
-6917200691,https://github.com/l3montree-dev/devguard/issues/3504,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-3716394011,https://github.com/0xMiden/Plonky3/issues/27,2026-12-17 19:09:57.431201,2026-12-24 19:09:57.431201,,,
-2730050261,https://github.com/UniversityOfHelsinkiCS/palaute/issues/1415,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,,,
-6918870265,https://github.com/truedraftcad/truedraft-cad/issues/1,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
-6719716661,https://github.com/gerardrecinto/winundo/issues/2,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,,,
-6919599975,https://github.com/Dash10107/dsa-cheatsheet/issues/117,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,,,
+3714643361,https://github.com/emersonsmall/terminator-analyser/issues/16,2026-12-17 19:09:57.431201,2026-12-24 19:09:57.431201,yes,available,"self-assigned by owner Dec 10 2025; no activity in window"
+6718316514,https://github.com/mkarliner/ThingStudio/issues/31,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,no,available,"no activity in window (needs hardware)"
+4049410201,https://github.com/alchemmist/lazy-tmux/issues/49,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,no,available,"no activity in window (mentioned in #76 Jun 30)"
+6916064905,https://github.com/tung1883/termux-rs/issues/1,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,available,"no activity in window"
+4054685065,https://github.com/dunkelziffer/test_freeze/issues/4,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,no,available,"no activity in window"
+6719235927,https://github.com/nextcloud/server/issues/67307,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,yes,not_available,"assigned to pringelmann at t; PR #68451 opened & closed Dec 17"
+2730870137,https://github.com/webxdc/webxdc-dev/issues/66,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,no,available,"no activity in window"
+6917678831,https://github.com/Lumen-Browser/Lumen-Browser/issues/1,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,available,"no activity in window"
+6919557574,https://github.com/tigrisloop/dockhaven/issues/13,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,not_available,"closed as completed Dec 23 11:00 IST"
+5411453107,https://github.com/Bilex95/daily-craft/issues/63,2026-12-17 19:08:55.134837,2026-12-24 19:08:55.134837,no,available,"no activity in window"
+4053096926,https://github.com/koollich/urban-octo-computing-machine/issues/3,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,yes,available,"self-assigned by owner Mar 10; no activity in window"
+6916368387,https://github.com/pacific-enso-open/enso-2027-initiative/issues/4,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,available,"no activity in window"
+6918165434,https://github.com/JabRef/jabref/issues/18086,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,yes,not_available,"assigned to PrakarshSrivastav before t; PR #18196 linked in window"
+6918665058,https://github.com/AIKitLLC/rul-sqlite/issues/84,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,not_available,"PR #280 opened & merged Dec 18 15:17 UTC"
+6918741578,https://github.com/macarronesc/invade.io/issues/81,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,not_available,"PR #89 opened & closed Dec 19"
+4052785500,https://github.com/pharo-project/pharo/issues/19405,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,unsure,unsure,"unanswered claim by Phanindra899 Mar 25; no activity in window"
+6918666445,https://github.com/AIKitLLC/rul-sqlite/issues/86,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,not_available,"PR #279 opened & merged Dec 18 18:48 IST"
+4053345703,https://github.com/rice-ai-alignment/AmongI/issues/7,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,no,available,"no activity in window"
+2730902612,https://github.com/Noodulz/CVDex/issues/28,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,yes,available,"self-assigned by owner Dec 11 2024; no activity in window"
+6709140773,https://github.com/kiloumanjaro/packet-sprint/issues/9,2026-12-16 18:52:18.692889,2026-12-23 18:52:18.692889,no,not_available,"closed as completed Dec 18 04:59 IST"
+5412896744,https://github.com/Solvely-Colin/ClawOS/issues/91,2026-12-17 19:08:55.134837,2026-12-24 19:08:55.134837,no,not_available,"Foxy9795 claimed & linked PR #136 Dec 22"
+4051571147,https://github.com/modelint/PyRAL/issues/2,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,no,available,"no activity in window"
+6919599144,https://github.com/Dash10107/dsa-cheatsheet/issues/116,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,not_available,"assigned Dec 19 02:15 IST; PR #272 closed in window"
+6709358576,https://github.com/aethersdr/AetherSDR/issues/7675,2026-12-16 18:52:18.692889,2026-12-23 18:52:18.692889,yes,not_available,"PR #7712 open before t; closed by ten9876 in window"
+6916202288,https://github.com/realcdh/regex-recall/issues/20,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,available,"no activity in window"
+6916034237,https://github.com/getsotto/sotto-authenticator/issues/248,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,yes,available,"PR #284 linked Dec 14; no activity in window"
+2729056482,https://github.com/tgstation/tgstation/issues/88449,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,no,available,"no activity in window"
+5416808550,https://github.com/marconvcm/sony-device-center/issues/14,2026-12-17 19:08:55.134837,2026-12-24 19:08:55.134837,no,not_available,"PR #112 linked Dec 20"
+6918705782,https://github.com/lingdojo/kana-dojo/issues/35331,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,yes,not_available,"assigned 3w ago; auto-closed as not planned Dec 18 02:48 IST"
+3714944352,https://github.com/qboson/kaiwu-pytorch-plugin/issues/69,2026-12-17 19:09:57.431201,2026-12-24 19:09:57.431201,yes,not_available,"assigned to Shaoruisun Dec 2025; PR #2656 linked Dec 18 09:45 IST"
+6918751591,https://github.com/FarukValjevac/stackexpiry/issues/227,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,available,"closed in PR #316 Dec 25 (after due)"
+5409836609,https://github.com/shamilahmdt/quickplay-zone/issues/59,2026-12-17 19:08:55.134837,2026-12-24 19:08:55.134837,no,not_available,"PR #70 linked Dec 22"
+6918753766,https://github.com/FarukValjevac/stackexpiry/issues/229,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,available,"closed in PR #316 Dec 25 (after due)"
+2731053958,https://github.com/ruby-ui/web/issues/149,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,yes,available,"PR #244 linked May 12 2025; no activity in window"
+6916126598,https://github.com/Shekosheyar/promptduel/issues/12,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,not_available,"PR #14 linked Dec 22"
+4049908600,https://github.com/rupampw007-droid/METALLIX-2026/issues/2,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,no,available,"no activity in window"
+2729580139,https://github.com/gccci/randomCatFacts/issues/282,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,no,available,"no activity in window"
+6914906197,https://github.com/Berserk-hub150/skillhawk/issues/310,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,yes,not_available,"assigned to epangar 2w ago; auto-closed as not planned Dec 20"
+4051893497,https://github.com/d87skg/agent-core-temp/issues/6,2026-12-17 19:09:33.959924,2026-12-24 19:09:33.959924,no,available,"no activity in window"
+6917200691,https://github.com/l3montree-dev/devguard/issues/3504,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,yes,not_available,"assigned to Ph4t3 3w ago; PR #3608 linked Dec 22"
+3716394011,https://github.com/0xMiden/Plonky3/issues/27,2026-12-17 19:09:57.431201,2026-12-24 19:09:57.431201,yes,available,"assigned & PR #32/#39 linked Dec 2025; no activity in window"
+2730050261,https://github.com/UniversityOfHelsinkiCS/palaute/issues/1415,2026-12-17 19:10:16.280027,2026-12-24 19:10:16.280027,yes,available,"assigned & PR #1431 Jan 2025; no activity in window"
+6918870265,https://github.com/truedraftcad/truedraft-cad/issues/1,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,not_available,"PR #5 linked Dec 22"
+6719716661,https://github.com/gerardrecinto/winundo/issues/2,2026-12-16 19:15:34.440789,2026-12-23 19:15:34.440789,no,available,"no activity in window"
+6919599975,https://github.com/Dash10107/dsa-cheatsheet/issues/117,2026-12-17 19:08:24.294362,2026-12-24 19:08:24.294362,no,not_available,"assigned Dec 19 02:30 IST; PR #267 closed in window"
