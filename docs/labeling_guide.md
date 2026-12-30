@@ -46,11 +46,17 @@ Notes:
 - A zombie issue (open, no PR) has no PR outcome, so it is **unlabeled** for this model, not negative.
 - Source: GH Archive PR events (native, no state reconstruction needed). Decision: hybrid (see `decisions.md`).
 
-## 5. Hand-labeled sanity set (to do)
+## 5. Hand-labeled sanity set (done, W = 7 days)
 
-- About 50 issues, labeled by hand as available / not available / unsure.
-- Label from outcomes and visible evidence only (assignment messages, linked PRs, maintainer replies), never from model features.
-- Write the exact rule used for each "unsure" and report agreement with the automatic label honestly.
+- 50 issues, 25 per automatic class, max 2 per repo per class. One labeler. Files in `eval/sanity/`.
+- `hand_label` uses events in (t, t+7d]. Claims made before t go in `claimed_at_t`.
+- Blind agreement: 47/49, 1 unsure (`ghost=1` 23/25, `ghost=0` 24/24).
+- After review: both disagreements were time zone errors by the labeler (49/49). CSV left as labeled.
+- Weighted by class (36 ones, 949 zeros): about 99.7% blind. The sample is small.
+- 7 of 24 `ghost=0` rows labeled available already looked claimed at t. 3 were owner self-assignments; 4 had PRs that are not in `issue_pull_requests`.
+- 2 of those 4 also had no assignee, so our data showed no claim.
+- Cause of the missing PRs is unverified (mention without a closing link?).
+- Says nothing about W = 30. Re-check these anchors after they mature.
 
 ## 6. Known label noise and unverified points
 
