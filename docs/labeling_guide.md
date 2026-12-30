@@ -55,7 +55,8 @@ Notes:
 - Weighted by class (36 ones, 949 zeros): about 99.7% blind. The sample is small.
 - 7 of 24 `ghost=0` rows labeled available already looked claimed at t. 3 were owner self-assignments; 4 had PRs that are not in `issue_pull_requests`.
 - 2 of those 4 also had no assignee, so our data showed no claim.
-- Cause of the missing PRs is unverified (mention without a closing link?).
+- Cause (checked by hand, 4 cases): none was linked in the PR's Development section. 3 only mention the issue; 1 used `Closes #21 #23 #27 #29`, which linked only #21.
+- Effect: such PRs are invisible to labels, the open-PR rule and PR features, so some `ghost = 0` may be wrong. How often is unmeasured.
 - Says nothing about W = 30. Re-check these anchors after they mature.
 
 ## 6. Known label noise and unverified points
