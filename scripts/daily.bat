@@ -18,4 +18,4 @@ if errorlevel 1 (
   echo [docker compose failed, daily job skipped] >> logs\daily.log
   exit /b 1
 )
-.venv\Scripts\python.exe scripts\run_daily.py >> logs\daily.log 2>&1
+.venv\Scripts\python.exe -u scripts\run_daily.py >> logs\daily.log 2>&1
