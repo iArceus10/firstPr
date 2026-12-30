@@ -188,3 +188,34 @@ LEFT JOIN LATERAL (
              x.observed_at
     LIMIT 1
 ) txt ON true;
+CREATE OR REPLACE FUNCTION split_rows(
+    w INTERVAL, p_cut TIMESTAMPTZ, p_test_end TIMESTAMPTZ, p_cap INTEGER DEFAULT 3)
+RETURNS TABLE (issue_id BIGINT, t TIMESTAMPTZ, split TEXT, ghost INTEGER) AS $$
+  WITH sided AS (
+    SELECT a.issue_id, a.t,
+           CASE WHEN a.t + w <= p_cut THEN 'train'
+                WHEN a.t >= p_cut AND a.t < p_test_end THEN 'test'
+           END AS split
+    FROM anchors a
+  ),
+  members AS (
+    SELECT s.issue_id,
+           CASE WHEN bool_or(s.split = 'train') THEN 'train' ELSE 'test' END AS split
+    FROM sided s
+    WHERE s.split IS NOT NULL
+    GROUP BY s.issue_id
+  ),
+  ranked AS (
+    SELECT m.issue_id, m.split,
+           row_number() OVER (
+               PARTITION BY i.repo_id, m.split
+               ORDER BY md5(m.issue_id::text || 'split-v1'), m.issue_id) AS rn
+    FROM members m
+    JOIN issues i ON i.id = m.issue_id
+  )
+  SELECT s.issue_id, s.t, s.split, l.ghost
+  FROM ranked r
+  JOIN sided s ON s.issue_id = r.issue_id AND s.split = r.split
+  LEFT JOIN anchor_labels(w) l ON l.issue_id = s.issue_id AND l.t = s.t
+  WHERE r.rn <= p_cap
+$$ LANGUAGE sql STABLE;
