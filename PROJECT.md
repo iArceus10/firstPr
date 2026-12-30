@@ -1,8 +1,8 @@
 # FirstPR: project state
 
 > Read this first, then `docs/decisions.md` (the "why"), then `docs/labeling_guide.md` (label rules), then `src/firstpr/db/schema.sql`.
-> Last updated: 2026-12-30, mid-M3 (branch `m3-labels`, pushed, not merged, not tagged). Last feature code commit: `be3c903`; sanity sample frozen in `ac5ad32`, later commits add labels and docs.
-> **Start the next chat with "Still to do" step 3 (time-based split).** Steps 1 (features) and 2 (sanity set) are done. The P1 bug list is empty.
+> Last updated: 2026-12-30, mid-M3 (branch `m3-labels`, not merged, not tagged). Last code commit: `7e9ae60` (daily.bat fix), after `e6d6c10` (B11).
+> **Start the next chat with "Still to do" step 4 (score the baselines on the split).** Steps 1 to 3 are done. **A dated task is due: see "Jan 3 re-observation" below.**
 > The last section, "Open questions / notes", is the owner's personal notes: read it, never edit it.
 
 ## Goal
@@ -27,7 +27,7 @@ Python 3.11, Postgres 16 (Docker, **host port 5433**), httpx, psycopg3, pytest, 
 - **cmd or PowerShell (not Git Bash):** `schtasks`, `Set-ScheduledTask`, `scripts\daily.bat`. Git Bash rewrites `/SC`-style arguments.
 - Docker Desktop must be running for the DB and for the daily job.
 - GitHub token budget: 5,000 GraphQL points per hour.
-- Repo: https://github.com/iArceus10/firstPr (`m3-labels` pushed through `be3c903`). Push before a new chat so Claude can read the latest code.
+- Repo: https://github.com/iArceus10/firstPr (`m3-labels` pushed after `7e9ae60`; push output not shown, unverified). Push before a new chat so Claude can read the latest code.
 
 ## Milestones
 - [x] M0 hello GitHub (`m0-done`)
@@ -42,7 +42,49 @@ Python 3.11, Postgres 16 (Docker, **host port 5433**), httpx, psycopg3, pytest, 
 - [ ] M8 pipeline board + Telegram
 - [ ] M9 eval, polish, demo
 
+## Jan 3 re-observation (dated task)
+
+**What:** one **full** re-observation on or after **2027-01-03 17:15 IST** (11:45 UTC). The newest test anchor is 2026-12-27 11:43 UTC, so its 7d window closes then.
+**Why:** a `ghost = 0` needs an `OPEN` snapshot of that issue at or after t+7d (B27). Without it, test labels are mostly positives and the rate is badly inflated.
+
+In Git Bash, with Docker Desktop running and the window left open until `done:`:
+```bash
+docker compose up -d
+python scripts/run_reobserve.py
+docker compose exec -T db psql -U firstpr -d firstpr < scripts/check_split_rows.sql
+docker compose exec -T db psql -U firstpr -d firstpr < scripts/check_split.sql
+```
+- The 20:00 daily job on Jan 3 or later also does this, if it reaches `daily done` (check `logs/daily.log`).
+- Running later is fine. Running earlier leaves part of the test set immature.
+- **Check:** test `labeled` is close to 5,048, and `issues_in_both` is 0. Unlabeled rows are expected for vanished issues (unverified how many).
+- Then record the test positives and rate here, and only then score the baselines.
+
 ## Current state
+
+### Time split (M3 chat 7, 2026-12-30)
+`split_rows('7 days', '2026-12-25 00:00+00', '2026-12-28 00:00+00')`, cap 3:
+
+| split | anchors | issues | labeled | positives |
+|---|---|---|---|---|
+| train | 875 | 805 | 872 | 36 (4.1%) |
+| test | 5,048 | 2,074 | 0 (immature) | - |
+
+`issues_in_both` = 0. Train comes from 12-16 and 12-17 only (1,084 anchors before the split and cap).
+
+7d labels by day after a full run at 11:36 UTC on 12-30 (all anchors, before the split):
+
+| day | labeled | positives | rate |
+|---|---|---|---|
+| 12-16 to 12-18 | 1,089 | 45 | 4.1% |
+| 12-20 | 496 | 9 | 1.8% |
+| 12-21 | 1,357 | 180 | 13.3% |
+| 12-23 | 2,123 | 370 | 17.4% |
+
+Rates vary a lot by day, so train may not resemble test.
+
+### Latest runs (2026-12-30)
+- Manual `run_reobserve.py`: 4,686 ids requested, 72 NOT_FOUND.
+- Scheduled run at 12:06 UTC reached `daily done`: 4,126 ids requested, 72 NOT_FOUND, discovered 500 (window 15,090), reaching back only to 12-29 15:56 UTC.
 
 ### Feature checks (M3 chat 5, `anchor_features`, 19,217 rows)
 - `days_since_human_comment` non-null on 3,247. Anchors with `comment_count > 0`: 3,317, none without a stored comment, 41 stored one more than 1 hour after t.
@@ -72,7 +114,7 @@ Older counts (2026-12-24/25):
 - `issue_pull_requests`: 25 rows at the first check (14 OPEN, 10 CLOSED unmerged, 1 MERGED), more since.
 
 ### Tables and views
-`repos`, `issues`, `comments`, `issue_snapshots` (with `merged_pr_count`, `state_reason`, `locked`, `is_archived`, `stargazer_count`, `pushed_at`), `issue_pull_requests`, `issue_texts`, views `anchors` and `anchor_features`, functions `anchor_labels(w INTERVAL)` and `record_issue_text(...)`. See `src/firstpr/db/schema.sql`.
+`repos`, `issues`, `comments`, `issue_snapshots` (with `merged_pr_count`, `state_reason`, `locked`, `is_archived`, `stargazer_count`, `pushed_at`), `issue_pull_requests`, `issue_texts`, views `anchors` and `anchor_features`, functions `anchor_labels(w INTERVAL)`, `split_rows(w, cut, test_end, cap)` and `record_issue_text(...)`. See `src/firstpr/db/schema.sql`.
 
 ### Code that works
 - `ingestion/github_client.py`: GraphQL client, retries with backoff, sleeps when rate limit is low, `GitHubError(errors)`, opt-in `allow_not_found` for partial results.
@@ -82,18 +124,18 @@ Older counts (2026-12-24/25):
 - `ingestion/reobserve.py`: by-id query (`nodes(ids:)`), field list sliced out of `SEARCH` (guarded by a test).
 - `ingestion/reobserve_run.py`: re-observes all `OPEN` issues in batches of 50, counts not-found ids.
 - `filtering/rules.py` + `load.py`: hard rejects on the latest snapshot. The per-anchor version of the same rules lives in the `anchors` view; keep the two in step.
-- `models/baselines.py`: `random_pick`, `newest`, `fewest_claims` (no tie-break yet, B11).
+- `models/baselines.py`: `random_pick`, `newest`, `fewest_claims` (ties broken by a salted md5 of the issue id).
 - `scripts/run_daily.py` + `scripts/daily.bat`: daily job (re-observe, then discover last 3 days, newest slice first, 50 per slice, cap 500, loud failure on silent zero).
 - `docker-compose.yml`: Postgres 16 on host port 5433 with a `pg_isready` healthcheck.
 - SQL: view `anchors`, function `anchor_labels(w)` (maturity rule built in), view `anchor_features` (`age_days`, `comment_count`, `assignee_count`, `closed_unmerged_pr_count`, `days_since_human_comment`, `author_association`, `body_length`, `checkbox_count`, `file_path_count`, `primary_language`, `stars`, `days_since_push`), function `record_issue_text` (new row only when title or body changes).
-- Tests: 23 pytest tests pass. SQL tests in `tests/sql/` (`test_anchor_labels`, `test_anchors`, `test_issue_texts`, `test_anchor_features`) are **not** run by pytest; run them by hand after any `schema.sql` change.
+- Tests: 25 pytest tests pass. SQL tests in `tests/sql/` (`test_anchor_labels`, `test_anchors`, `test_issue_texts`, `test_anchor_features`, `test_split_rows`) are **not** run by pytest; run them by hand after any `schema.sql` change.
 
 ### Repo layout (actual)
 ```
 firstpr/
   PROJECT.md  README.md  docker-compose.yml  pyproject.toml  .env  .env.example  .gitignore  (logs/ ignored)
   docs/decisions.md  docs/labeling_guide.md
-  scripts/   run_crawl.py apply_rules.py show_baselines.py run_reobserve.py run_daily.py daily.bat sample_sanity.sql
+  scripts/   run_crawl.py apply_rules.py show_baselines.py run_reobserve.py run_daily.py daily.bat sample_sanity.sql check_split.sql check_split_rows.sql
              check_query.py check_reobserve.py check_discover.py probe_closing_prs.py + older exploration scripts
   eval/sanity/   sample.csv (hand labels) key.csv (automatic labels at sampling time)
   src/firstpr/
@@ -101,8 +143,8 @@ firstpr/
     ingestion/   github_client.py crawler.py store.py run.py reobserve.py reobserve_run.py
     filtering/   rules.py load.py
     models/      baselines.py
-  tests/unit/    test_rules.py test_store.py test_reobserve.py test_github_client.py test_crawler.py test_run.py
-  tests/sql/     test_anchor_labels.sql test_anchors.sql test_issue_texts.sql test_anchor_features.sql
+  tests/unit/    test_rules.py test_store.py test_reobserve.py test_github_client.py test_crawler.py test_run.py test_baselines.py
+  tests/sql/     test_anchor_labels.sql test_anchors.sql test_issue_texts.sql test_anchor_features.sql test_split_rows.sql
 ```
 
 ### Daily job (how it works)
@@ -121,11 +163,14 @@ python scripts/run_crawl.py       # crawl more (edit dates/caps in the script)
 python scripts/run_reobserve.py   # re-observe all open issues by id
 python scripts/run_daily.py       # what the scheduler runs
 python scripts/apply_rules.py     # rejection counts
-pytest -q                         # 23 tests
+pytest -q                         # 25 tests
 docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U firstpr -d firstpr < tests/sql/test_anchor_labels.sql
 docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U firstpr -d firstpr < tests/sql/test_anchors.sql
 docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U firstpr -d firstpr < tests/sql/test_issue_texts.sql
 docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U firstpr -d firstpr < tests/sql/test_anchor_features.sql
+docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U firstpr -d firstpr < tests/sql/test_split_rows.sql
+docker compose exec -T db psql -U firstpr -d firstpr < scripts/check_split.sql        # 7d maturity per day
+docker compose exec -T db psql -U firstpr -d firstpr < scripts/check_split_rows.sql   # split counts
 git --no-pager diff --staged      # avoids the less pager
 ```
 Windows (cmd or PowerShell, not Git Bash):
@@ -178,15 +223,19 @@ Python scripts connect via `DATABASE_URL` in `.env` (port 5433).
 17. **Feature builder step 1 done (M3 chat 5):** human comment recency (`4cc0970`), `author_association` (`1b2c892`), body features (`be19e7e`), language, stars, push age (`be3c903`). `test_anchor_features.sql` has 7 checks, all `ok`.
 18. **Sanity set done (M3 chat 6):** 50 issues at W = 7, blind agreement 47/49 with 1 unsure. Sample frozen by `scripts/sample_sanity.sql` (table `sanity_sample`), files in `eval/sanity/`. Found a PR coverage gap (B26). Details in `docs/labeling_guide.md` section 5.
 
+19. **Time split done (M3 chat 7):** `split_rows` (`f18471d`), `scripts/check_split.sql` (`53e7ea0`), `tests/sql/test_split_rows.sql` with 5 checks, all `ok` (`de884be`).
+20. **B11 fixed** (`e6d6c10`), `tests/unit/test_baselines.py` added.
+21. `daily.bat` fix committed (`7e9ae60`): intended change is `python -u` so the log is written line by line (commit diff not shown, unverified).
+
 ### Still to do, in order
 1. Feature builder: **done** (Done 17). `author_is_repo_owner` was skipped (see `decisions.md` section 6).
 2. Hand-labeled sanity set: **done** (Done 18).
-3. Time-based split, an issue never spans train and test, per-repo cap (planned 3) in SQL at build time.
-4. Add a deterministic tie-break to `fewest_claims` (B11), then score all baselines. A 7-day dry run is possible now; real 30-day scoring waits for mid-January 2027. Report the label rate at W = 7, 14 and 30.
+3. Time-based split: **done** (Done 19).
+4. Score the three baselines on the split's **test** anchors (B11 is fixed). `scripts/show_baselines.py` still ranks today's issues, so it must read anchor rows and compare picks with `ghost`. **A good pick is `ghost = 0`.** Decide first how "top 3" is defined across anchors (for example per test day). Code can be written now; numbers wait for the Jan 3 re-observation. Report the label rate at W = 7, 14 and 30 as they mature.
 5. Make `per_slice` adapt to the slice count (B19): `max(25, cap // slice_count)` after materializing `list(slice_queries(...))` (only count calls, nearly free).
 6. Decide how the responsiveness label comes from GH Archive PR events (hybrid decision, see `decisions.md`). This can slip to M5.
 
-**M3 exit test (proposed, not yet agreed):** anchors and labels build reproducibly from SQL, a time-split train/test set exists, all three baselines are scored against matured labels with the leakage rules from `decisions.md` section 6 respected. Merge to `main` and tag `m3-done` only then.
+**M3 exit test (proposed, not yet agreed):** anchors and labels build reproducibly from SQL, a time-split train/test set exists (done for 7d), all three baselines are scored against matured labels with the leakage rules from `decisions.md` section 6 respected. Merge to `main` and tag `m3-done` only then.
 
 ## Bugs and risks
 
@@ -211,9 +260,9 @@ I cannot guarantee there are no other bugs. **The P1 list is empty.** Each bug s
 
 ### P2: fix before or while building features and labels
 - **B4. `linked_pr_count` changed meaning (unverified).** `open_pr_count` has been computed the same way (`state == "OPEN"`) since the first snapshot code (verified in git history). Old snapshots lack `merged_pr_count`. Since `includeClosedPrs`, closed PRs could fill the `first: 5` slots and hide an open one (not observed). Use `issue_pull_requests` for PR features.
-- **B6. Vanished issues are re-requested every run.** NOT_FOUND grew from 3 to 36 (12-26) to 42 (12-27). Deleted or transferred is unverified. Count them, do not label them; add a marker once decided.
+- **B6. Vanished issues are re-requested every run.** NOT_FOUND grew from 3 to 36 (12-26), 42 (12-27), 72 (12-30). Deleted or transferred is unverified. Count them, do not label them; add a marker once decided.
 - **B7. Reopened issues stop being watched (unverified).** `reobserve` selects `issues.state = 'OPEN'`.
-- **B19. Discovery sampling is even per time slice, not per issue, and `PER_SLICE=50` / `DISCOVER_CAP=500` are hard-coded.** A 390-issue slice is sampled at 12.8%, a 967-issue slice at 5.2%. With more than 10 slices the cap hits before the oldest slices (the B1 bug in a smaller form). Fix direction in "Still to do" step 5.
+- **B19. Discovery sampling is even per time slice, not per issue, and `PER_SLICE=50` / `DISCOVER_CAP=500` are hard-coded.** On 12-30 the cap hit after 10 slices, covering only back to 12-29 15:56 UTC of the 3-day window. Fix direction in "Still to do" step 5.
 
 - **B22. Automation on `User` accounts counts as human** in `days_since_human_comment` (e.g. `tentoumushii`, `console-mojoadmin`). Size not measured.
 - **B23. Body features use text stored after t on 80% of anchors.** How often that text differs from the text at t is unverified. In M4, compare with and without body features.
@@ -222,10 +271,13 @@ I cannot guarantee there are no other bugs. **The P1 list is empty.** Each bug s
 - Break-it runs for the four new features (bot filter, `author_association`, text ordering, stars from `repos`) were not shown (unverified).
 - **B26. PRs that are not linked as closing the issue are invisible** to labels, the open-PR rule and PR features. 4 of 24 sampled `ghost = 0` rows had such a PR (all made before t; 3 mention only, 1 `Closes #21 #23 #27 #29`, which linked only #21). Some `ghost = 0` may be wrong. Size over the whole data is unmeasured; timeline cross-reference events would be needed (unverified).
 
+- **B27. Maturity is global, but proof of a negative is per issue.** `anchor_labels` calls an anchor mature from the newest snapshot in the whole table, yet `ghost = 0` needs a later `OPEN` snapshot of that issue. After partial runs, 12-21 showed 426 labeled of 1,366 at 37.6% positive; after a full run, 1,357 at 13.3%. **Run a full re-observation before reading any label rate.** No code fix yet.
+- **B28. Daily runs that never finished.** Three starts in `logs/daily.log` (12-27 18:21, 18:22, 12-30 07:48 UTC) stop with `^C`; `Last Result: -1073741510` (ended by Ctrl+C or console close). The owner did not knowingly interrupt it. **Cause unverified.** A later scheduled run (12-30 12:06 UTC) reached `daily done`. `ExecutionTimeLimit` is 72 h, so it is not the cause. Watch the log.
+
 ### P3: cleanup
 - **B9.** `scripts/test_store.py` (old exploration script) has the same basename as `tests/unit/test_store.py`. `testpaths` hides the clash. Rename the script.
 - **B10.** `iter_issues` and `iter_pages` in `crawler.py` are near-duplicates.
-- **B11.** `fewest_claims` has no tie-breaker, and `newest` and `fewest_claims` returned identical top 3.
+- **B11. Fixed (M3 chat 7).** `fewest_claims` breaks ties by md5 of the issue id. Whether it still overlaps `newest` is not re-checked.
 - **B13.** Secondary rate limits are not handled. Point cost of re-observation (now about 2,000 issues) and of 500-issue discovery was never measured. `_wait_if_low` only runs after a successful response.
 - **B14.** One `MERGED` PR is linked to a still-open issue. Not examined. It could be a feature or a hard rule.
 - **B15.** Data counts in this file are stale after any run. Re-measure with the SQL above.
@@ -345,6 +397,15 @@ I cannot guarantee there are no other bugs. **The P1 list is empty.** Each bug s
 - **Why not clamp `days_since_push` with `GREATEST(x, 0)`?** Postgres ignores `NULL` there, so "not recorded" would become 0.
 - **Why fall back to the earliest text?** Otherwise old anchors would show an empty body.
 
+### L. M3 chat 7: time split
+- **Which horizon now?** 7d, as a dry run of the split logic. It says nothing about 30d.
+- **Why a gap of W?** So every training label is known before the test period starts.
+- **What does the gap mean for 30d?** Labels arrive mid-January 2027, but the first gapped 30d split is possible only around mid-February, with 12-16 as the only training day. Baselines do not train, so they can be scored before that.
+- **An issue on both sides?** It stays in train and its test anchors are dropped. Dropping it from train would use the future to choose training rows.
+- **How does the cap pick issues?** 3 issues per repo per side, ordered by `md5(issue_id || 'split-v1')`, using no outcome or feature.
+- **Is a snapshot 9 days after t proof for a 7d negative?** Yes. PR creation dates show whether one appeared inside the window. Reopened issues are the exception (B7, unverified).
+- **Break-it runs for `split_rows` and the B11 test were not shown** (unverified).
+
 ## Known data biases
 - Stars and `pushed_at` are `NULL` in snapshots before they were first recorded (B20), so only 3,873 of 19,217 anchors have them.
 - Anchors older than the first stored text version use that later copy (accepted leak: 80% of anchors exposed, share actually changed unverified).
@@ -352,6 +413,7 @@ I cannot guarantee there are no other bugs. **The P1 list is empty.** Each bug s
 - Each early crawl slice took the first 300 results in GitHub's default order, not a random sample.
 - **Daily discovery now samples evenly per time slice, not per issue** (B19): newest slices first, 50 per slice, cap 500. Slices with fewer issues are sampled more densely.
 - Event repos (e.g. `opencodeiiita/*`) with bursts of `/claim` comments are over-represented in early samples. Closes are also concentrated in a few event repos (Aframp, Soroban-Cookbook, ...), which makes the per-repo cap more important.
+- The 7d split trains on two early days (36 positives after the cap) and tests on 12-25 to 12-27. Test holds only issues not used in training, so it leans to later discoveries.
 - Sample is only "good first issue"-labeled issues, so the GFI-label baseline is degenerate (replaced by `fewest_claims`).
 - Per-repo cap (planned: 3) is enforced at training-set build time, not crawl time.
 - We hold a few thousand issues out of tens of thousands created in the last 60 days (69,247 at the 12-21 check).
@@ -992,6 +1054,42 @@ Answer: no. It needs timeline cross-reference events and more API cost, and a me
 
 Question: could we count every PR that mentions an issue?
 Answer: not safely. It would also catch passing references and partial work, so measure it on a sample before changing the label.
+
+Four decisions (my proposals)
+
+1. Which horizon now? Use 7d as a dry run, with W as a parameter. It tests the split logic and says nothing reliable about 30d.
+
+2. Cut and gap? Yes, use a gap of W. Train needs t + W <= cut, and test is cut <= t <= test_end. All training labels are then known before the test period starts.
+
+This has a big consequence. If the latest observation is about 12-30, test anchors end around 12-23, so train can only reach about 12-16. The 7d split may be nearly empty today and should become usable around early January.
+
+For 30d, mid-January brings labels but not a gapped split. The first one is possible around mid-February, with only 12-16 as training data. The baselines don't train, so they can be scored before then.
+
+3. Issue on both sides? Keep it in train and drop its test anchors. Dropping it from train would use the future (that it stayed open) to choose training rows, and could nearly empty train. The cost is that test holds only issues not used in training, which skews it toward later discoveries.
+
+4. Per-repo cap? 3 issues per repo on each side, chosen after decision 3, ordered by md5(issue_id::text || 'split-v1'). Keep all of those issues' anchors on that side. The order uses no outcome or feature. With fixed w, cut and test_end, the same data gives the same rows, though late-linked PRs or new backfill could still change them.
+
+Don't split on these numbers yet: the 12-20 and 12-21 labels are biased. A positive can be labeled from a stored PR or close date, but a negative also needs an OPEN snapshot at or after t+7d.
+
+Days	Mature	Labeled	Positive rate
+12-16 to 12-18	1,092	1,089	4.1%
+12-20	496	275	3.3%
+12-21	1,366	426	37.6%
+
+On 12-21, 940 anchors are unlabeled, probably mostly negatives nobody has re-checked, so 37.6% is far too high.
+
+The likely cause is that the last run didn't re-observe everything: 12-30 has only 250 anchors, and 12-28 and 12-29 have none (cause unverified). I'd log this as B27: maturity is global, but proof of a negative is per issue.
+
+Question: is a snapshot 9 days after t still valid proof for a 7d negative? Answer: yes. Open on day 9 means it was open on day 7, and PR creation dates show whether one appeared inside the window. Reopened issues are the exception (B7, unverified).
+
+Proposed cut
+Set	Anchors	Usable
+Train	t + 7d <= 2026-12-25 00:00 UTC (12-16, 12-17)	now
+Test	2026-12-25 00:00 <= t < 2026-12-28 00:00	after a full run on or after Jan 3, 17:15 IST
+
+Question: what would Last Result: -1073741510 mean? Answer: the process was ended by Ctrl+C or by its console closing. It wouldn't say who did it, so shutdown, sleep and task settings are still candidates (unverified).
+
+B28: -1073741510 means the last run was ended by Ctrl+C or its console closing. The 72-hour limit isn't the cause. 13:18 IST matches the 07:48 UTC run, which stopped after 300 snapshots. My best guess is that the task's console window gets closed, possibly by accident (unverified).
 
 I left here 
 

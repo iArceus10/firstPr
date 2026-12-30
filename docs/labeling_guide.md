@@ -30,8 +30,9 @@ Notes:
 - Multiple anchors per issue are allowed, at most one per UTC day.
 - **One anchor per issue per UTC day, the earliest `OPEN` snapshot of that day** (view `anchors`). Many same-day snapshots exist (repeated runs). We do not delete them. Earliest vs latest mattering in practice is unverified.
 - **Maturity rule:** an anchor gets a label only when `t + W <= latest observation time`, even if its event was seen earlier. Otherwise early positives (knowable early) are labeled while negatives (known only at t+W) are skipped, which biases the label rate upward.
+- **Run a full re-observation after t+W before reading label rates (B27).** Maturity is global, but `ghost = 0` needs a later snapshot of that same issue.
 - An abandoned PR (closed unmerged) inside W still makes `ghost = 1` for that anchor. A later anchor after the PR closed is a separate row, and `closed_unmerged_pr_count` is a feature there.
-- Splits are by time **and** an issue never spans train and test. Per-repo cap (planned: 3 issues per repo) is applied at training-set build time in SQL.
+- Splits are by time **and** an issue never spans train and test (function `split_rows`). Train: `t + W <= cut`. Test: `cut <= t < test_end`. An issue eligible for both stays in train. Per-repo cap: 3 issues per repo per side, ordered by a salted `md5` of the issue id.
 - Earliest anchor is 2026-12-16 (verified), so the first matured 30-day labels appear around 2027-01-15. Anchors per day are uneven (114 on 12-16, 3,873 on 12-24, none on 12-19 and 12-22).
 
 ## 3. Vanished and PR-less closes
@@ -80,5 +81,6 @@ Notes:
   3. `ghost = 0` if `issues.closed_at > t + w`, or the issue has an `OPEN` snapshot with `observed_at >= t + w`.
   4. Otherwise `NULL`: the issue vanished or was never seen again, so it is not labeled.
 - Sanity check on 2026-12-26 with rules applied: 7d = 1,092 mature, 1,089 labeled, rate 0.041. Not a result.
-- Tests: `tests/sql/test_anchor_labels.sql` and `tests/sql/test_anchors.sql`, run by hand.
+- Function `split_rows(w, p_cut, p_test_end, p_cap)` returns `(issue_id, t, split, ghost)`. First 7d dry run: cut 2026-12-25, test end 2026-12-28; train 875 anchors (36 positives), test 5,048 anchors, labels due from 2027-01-03 17:15 IST.
+- Tests: `tests/sql/test_anchor_labels.sql`, `tests/sql/test_anchors.sql` and `tests/sql/test_split_rows.sql`, run by hand.
 - Report the label rate at 7, 14 and 30 days only on the **same** anchors once they all mature; a 7d rate on early anchors is not a 30d estimate, because a longer window only adds events but the early subset is different.

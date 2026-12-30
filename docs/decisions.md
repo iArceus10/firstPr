@@ -2,7 +2,7 @@
 
 Each entry: decision, then why. Unverified claims are marked **(unverified)**. Add new decisions at the bottom of their section with the milestone tag.
 
-Last updated: 2026-12-30 (mid-M3). Entries tagged (M3) were added in M3 chat 1, (M3b) in chat 2, (M3c) in chat 3, (M3d) in chat 4, (M3e) in chat 5, (M3f) in chat 6.
+Last updated: 2026-12-30 (mid-M3). Entries tagged (M3) were added in M3 chat 1, (M3b) in chat 2, (M3c) in chat 3, (M3d) in chat 4, (M3e) in chat 5, (M3f) in chat 6, (M3g) in chat 7.
 
 ## 1. Product and architecture
 - **Rank by P(merged PR) = P(available) × P(merged) × P(solvable).** Each factor maps to one model, so the design follows from the math (M0).
@@ -130,6 +130,13 @@ Last updated: 2026-12-30 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 - **Blind results are reported as blind (M3f).** 47/49. Both disagreements proved to be time zone errors by the labeler; the correction is listed separately and the CSV is unchanged.
 - **Claimed-at-t issues are not hard-rejected (M3f).** 7 of 24 sampled `ghost = 0` rows looked claimed. Old assignments can be taken over, and `assignee_count` is already a feature. Documented as noise.
 - **The PR coverage gap is not fixed yet (M3f).** Counting every mention would include passing references and partial work, and needs more API cost. Measure it on a sample before changing the label.
+- **The split is built and tested at W = 7 first (M3g),** as a dry run, because no 30-day labels exist. W, cut, test end and cap are parameters of `split_rows`.
+- **Gap of W between train and test (M3g).** Train: `t + w <= cut`. Test: `cut <= t < test_end`. All training labels are then known before the test period. First values: cut 2026-12-25, test end 2026-12-28 (UTC), chosen before any test label existed.
+- **An issue eligible on both sides stays in train (M3g);** its test anchors are dropped. Dropping it from train would use the future to select rows. Cost: test holds only issues unseen in training.
+- **Per-repo cap picks 3 issues per repo per side by `md5(issue_id || 'split-v1')` (M3g),** after the side is assigned, using no label or feature. All anchors of a kept issue on that side stay. The result is reproducible for the same data.
+- **The cap ignores labels (M3g),** so immature test rows stay with `ghost = NULL`.
+- **Read label rates only after a full re-observation (M3g, B27).** Positives can be proven from stored PRs and close dates; negatives need a later snapshot of that issue.
+- **Baseline ties are broken by a salted md5 of the issue id (M3g, B11),** so load order does not matter.
 
 ## 7. Process
 - **Typed by hand, small steps, predict then run, break on purpose.** Understanding over speed.
@@ -141,6 +148,7 @@ Last updated: 2026-12-30 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 - **Shells on Windows (M3).** Git Bash for git, python, pytest, docker compose. cmd or PowerShell for `schtasks`, `Set-ScheduledTask` and `scripts\daily.bat`, since Git Bash rewrites `/SC`-style arguments.
 - **Tests must run the real function (M3).** A lost `return` in `run_query` passed 11 tests because they patched around it; `test_github_client.py` caught it on its first run. When editing, show the full end state of the function so lines are not lost.
 - **Wrong predictions are information, not failures (M3).** Examples: closed issues appeared where we predicted OPEN; `discovered` was 0 because of a typo; 500 not a few dozen.
+- **Long-running jobs log unbuffered (M3g),** `python -u` in `daily.bat`, so a killed run shows where it stopped (B28).
 - **Branch `m3-labels` is not merged and not tagged.** Merge to `main` and tag `m3-done` only when the M3 exit test passes (M3).
 - **Answers to questions are given in the same turn as the question (M3b).** Hints and open questions come with a brief answer right away; do not leave them for the next turn.
 - **`git --no-pager diff --staged` (M3b).** Plain `git diff` opens `less` and hangs the terminal until `q`.
@@ -171,3 +179,5 @@ Last updated: 2026-12-30 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 - **Body text leak exposure (M3e):** 15,344 of 19,217 anchors read text stored after t. Share actually changed is unverified.
 - **Missing `stars` / push age tracks time (M3e),** a possible train/test mismatch (unverified).
 - **PR coverage gap (M3f, B26).** Unlinked PRs are invisible to labels, the open-PR rule and PR features. Size unmeasured.
+- **7d split is small on the train side (M3g):** two early days, 36 positives. Positive rates by day ranged from 1.8% to 17.4%, so train may not resemble test.
+- **Daily runs have ended early with cause unverified (M3g, B28).**
