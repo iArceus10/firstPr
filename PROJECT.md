@@ -1,8 +1,8 @@
 # FirstPR: project state
 
 > Read this first, then `docs/decisions.md` (the "why"), then `docs/labeling_guide.md` (label rules), then `src/firstpr/db/schema.sql`.
-> Last updated: 2026-12-28, mid-M3 (branch `m3-labels`, pushed, not merged, not tagged). Last code commit: `be3c903`.
-> **Start the next chat with "Still to do" step 2 (hand-labeled sanity set).** Step 1 (features) is done. The P1 bug list is empty.
+> Last updated: 2026-12-30, mid-M3 (branch `m3-labels`, pushed, not merged, not tagged). Last feature code commit: `be3c903`; sanity sample frozen in `ac5ad32`, later commits add labels and docs.
+> **Start the next chat with "Still to do" step 3 (time-based split).** Steps 1 (features) and 2 (sanity set) are done. The P1 bug list is empty.
 > The last section, "Open questions / notes", is the owner's personal notes: read it, never edit it.
 
 ## Goal
@@ -93,8 +93,9 @@ Older counts (2026-12-24/25):
 firstpr/
   PROJECT.md  README.md  docker-compose.yml  pyproject.toml  .env  .env.example  .gitignore  (logs/ ignored)
   docs/decisions.md  docs/labeling_guide.md
-  scripts/   run_crawl.py apply_rules.py show_baselines.py run_reobserve.py run_daily.py daily.bat
+  scripts/   run_crawl.py apply_rules.py show_baselines.py run_reobserve.py run_daily.py daily.bat sample_sanity.sql
              check_query.py check_reobserve.py check_discover.py probe_closing_prs.py + older exploration scripts
+  eval/sanity/   sample.csv (hand labels) key.csv (automatic labels at sampling time)
   src/firstpr/
     db/          schema.sql session.py
     ingestion/   github_client.py crawler.py store.py run.py reobserve.py reobserve_run.py
@@ -175,10 +176,11 @@ Python scripts connect via `DATABASE_URL` in `.env` (port 5433).
 16. **`anchor_features` view**, first four features (`cd7b491`).
 
 17. **Feature builder step 1 done (M3 chat 5):** human comment recency (`4cc0970`), `author_association` (`1b2c892`), body features (`be19e7e`), language, stars, push age (`be3c903`). `test_anchor_features.sql` has 7 checks, all `ok`.
+18. **Sanity set done (M3 chat 6):** 50 issues at W = 7, blind agreement 47/49 with 1 unsure. Sample frozen by `scripts/sample_sanity.sql` (table `sanity_sample`), files in `eval/sanity/`. Found a PR coverage gap (B26). Details in `docs/labeling_guide.md` section 5.
 
 ### Still to do, in order
 1. Feature builder: **done** (Done 17). `author_is_repo_owner` was skipped (see `decisions.md` section 6).
-2. Hand-label about 50 issues as available / not available / unsure (sanity set), noise reported honestly.
+2. Hand-labeled sanity set: **done** (Done 18).
 3. Time-based split, an issue never spans train and test, per-repo cap (planned 3) in SQL at build time.
 4. Add a deterministic tie-break to `fewest_claims` (B11), then score all baselines. A 7-day dry run is possible now; real 30-day scoring waits for mid-January 2027. Report the label rate at W = 7, 14 and 30.
 5. Make `per_slice` adapt to the slice count (B19): `max(25, cap // slice_count)` after materializing `list(slice_queries(...))` (only count calls, nearly free).
@@ -218,6 +220,7 @@ I cannot guarantee there are no other bugs. **The P1 list is empty.** Each bug s
 - **B24. `stars` and `days_since_push` are `NULL` for older anchors,** so missingness tracks time. With a time split, train and test may differ in it. Check in M4 (unverified).
 - **B25. `file_path_count` also counts paths inside URLs** (from the regex, not measured).
 - Break-it runs for the four new features (bot filter, `author_association`, text ordering, stars from `repos`) were not shown (unverified).
+- **B26. PRs that are not linked as closing the issue are invisible** to labels, the open-PR rule and PR features. 4 of 24 sampled `ghost = 0` rows had such a PR (all made before t; 3 mention only, 1 `Closes #21 #23 #27 #29`, which linked only #21). Some `ghost = 0` may be wrong. Size over the whole data is unmeasured; timeline cross-reference events would be needed (unverified).
 
 ### P3: cleanup
 - **B9.** `scripts/test_store.py` (old exploration script) has the same basename as `tests/unit/test_store.py`. `testpaths` hides the clash. Rename the script.
@@ -283,7 +286,7 @@ I cannot guarantee there are no other bugs. **The P1 list is empty.** Each bug s
 
 ### G. Unresolved checklist (carried over, with status)
 - [ ] Are `databaseId`s unique across all of GitHub (issues, comments)? Unverified.
-- [ ] What exactly does `closedByPullRequestsReferences` cover (closing keywords, sidebar links, both)? Still unverified. Default result includes merged PRs (probe). Capped at 5.
+- [ ] What exactly does `closedByPullRequestsReferences` cover? Partly answered (4 hand-checked cases): PRs that only mention an issue are not returned, and `Closes #a #b` linked only the first. Sidebar links not tested. Capped at 5.
 - [ ] March crawl: 190 fetched, 189 stored. Unverified (maybe B12, not re-checked).
 - [ ] Do all 14 archived-repo issues also appear locked? Check with SQL.
 - [x] `author_type = Bot`. **Resolved:** 456 of 3,903 comments are `Bot` (the old 0-of-44 result came from a small sample). Automation on `User` accounts remains (B22).
@@ -932,4 +935,63 @@ Question
 Why might min(days_since_push) be slightly negative?
 observed_at is set when the run starts, so a push during the run lands just after t. A few minutes is negligible. Don't clamp it with GREATEST(x, 0), because Postgres ignores NULL there and would turn "not recorded" into 0.
 
+I propose 7 days: each label describes (t, t+7d], where t is the issue's earliest 7-day-mature anchor. A 30-day check isn't possible yet. This tests whether the label logic misses things, not whether 30 days behaves the same, so we'd re-check the same anchors in late January.
+
+For each issue you'd record:
+
+claimed_at_t (yes / no / unsure): was it already taken, judging only by what was visible at t?
+hand_label, for the 7 days after t:
+Not available: it was closed, any PR for it appeared (even one only mentioned in a comment), or a maintainer gave it to someone who still held it.
+Unsure: someone claimed it or said they'd started, with no maintainer reply and no PR.
+Available: none of the above.
+
+Ignore anything on the GitHub page dated after t+7d.
+
+How to sample
+One row per issue, so repeated anchors don't count twice.
+Half ghost = 1, half ghost = 0. At a rate of about 4%, a random 50 would hold only about 2 positives.
+At most 2 per repo in each half, so event repos don't take over.
+Blind and frozen: order by a hash, save the list once, and hide ghost until you've finished.
+
+The limits: 25 per half gives wide error bars (23/25 agreement means roughly 75% to 98%), and these early anchors aren't representative of current discovery.
+
+Questions
+
+Why not copy the SQL rule when hand-labeling? You'd only be re-running the function by hand. Judging real availability shows what it misses, such as informal assignments.
+
+Can we report one overall agreement number? Not the raw one, because the halves are forced to 50/50. Report each half, then weight them by the true label rate.
+
+My prediction was wrong: ghost = 1 has 34 issues after the cap, so we can take 25 of each. The weights for later are 36 ones and 949 zeros (3.7% of 985 issues). I'm assuming the 7-day window and three label rules; object before you start labeling if not.
+
+Why the 'mix' salt in the sheet's order? We picked the lowest hashes in each half. The zeros were picked from 680 candidates and the ones from 34, so zeros have much lower hashes. Sorting by the same hash would mostly reveal the answer.
+
+Why save ghost now instead of recomputing later? A late-linked PR could change a label, and we want to compare against what the rule said at sampling time.
+
+Question: row 5's PR was closed on Dec 23, so why is it still not_available?
+Answer: the label asks whether someone took it during the window. A newcomer arriving after the PR closed would be a later anchor.
+
+Question: if PR #316 was inside the window, do we just change the two labels and report 49/49?
+Answer: no. You've now seen the key, so report 47/49 as the blind result and list the two corrections separately.
+
+The automatic label was right on both disagreements. PR #316 was opened on 12-24 at 18:53 UTC and the issues closed at 19:02, both before the 19:08 deadline. In IST that's 00:23 and 00:32 on Dec 25, so the "after due" notes were a time zone slip.
+
+Report it like this:
+
+Blind: 47/49 (ghost = 1 23/25, ghost = 0 24/24).
+After review: both disagreements were hand-labeling errors, giving 49/49. Leave the CSV as it is.
+
+The claimed rows are the real noise. All 7 are ghost = 0, so 7 of 24 looked taken at t. Three are owner self-assignments, and  notes show PRs on the other four. Those four passed the "no open PR" rule, and we need to know why.
+Question: should assigned issues now be hard-rejected?
+Answer: no. Some of these assignments are over a year old, and a newcomer could reasonably ask to take over. assignee_count is already a feature; we document the noise instead.
+
+They're missing: none of the 7 has a PR row in our table. Five had assignee_count = 1, so the features can see something. sotto-authenticator #248 and ruby-ui/web #149 look completely free in our data.
+
+The likely cause is that those PRs mention the issue without being linked as closing it, so closedByPullRequestsReferences skips them (unverified). The same gap could hide a new PR and produce a false ghost = 0, although 24 zeros showed none.
+Question: should we fix the PR gap before step 3?
+Answer: no. It needs timeline cross-reference events and more API cost, and a mention doesn't always mean someone is working on the issue. Log it as a known limitation and measure it later.
+
+Question: could we count every PR that mentions an issue?
+Answer: not safely. It would also catch passing references and partial work, so measure it on a sample before changing the label.
+
 I left here 
+

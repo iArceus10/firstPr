@@ -1,6 +1,6 @@
 # Labeling guide
 
-Last updated: 2026-12-26 (mid-M3). If your committed `docs/labeling_guide.md` differs, keep the rules below as the reference.
+Last updated: 2026-12-30 (mid-M3). If your committed `docs/labeling_guide.md` differs, keep the rules below as the reference.
 
 Principle: **labels come only from events after the anchor; features come only from data up to the anchor.** A label rule must never use a feature we feed the model.
 
@@ -49,7 +49,9 @@ Notes:
 ## 5. Hand-labeled sanity set (done, W = 7 days)
 
 - 50 issues, 25 per automatic class, max 2 per repo per class. One labeler. Files in `eval/sanity/`.
-- `hand_label` uses events in (t, t+7d]. Claims made before t go in `claimed_at_t`.
+- `claimed_at_t` uses only events up to t: `yes` = a maintainer had given it to someone, or an open PR existed; `unsure` = a claim with no maintainer reply or PR; `no` = neither.
+- `hand_label` uses events in (t, t+7d]: `not_available` = closed, a PR appeared (even if only mentioned), or a maintainer gave it to someone who still held it; `unsure` = a claim or "started" still unanswered, with no PR; `available` = none of these.
+- Compare times in UTC. GitHub shows local time (IST is UTC+5:30).
 - Blind agreement: 47/49, 1 unsure (`ghost=1` 23/25, `ghost=0` 24/24).
 - After review: both disagreements were time zone errors by the labeler (49/49). CSV left as labeled.
 - Weighted by class (36 ones, 949 zeros): about 99.7% blind. The sample is small.
@@ -63,7 +65,7 @@ Notes:
 
 - `assignees = 0` does not mean available; `/claim` comments do not mean claimed (see `decisions.md` section 4).
 - Some automated activity looks human and bumps `updatedAt`, so recency features must be human-only.
-- Whether open-only discovery plus re-observation sees every preempting PR depends on `closedByPullRequestsReferences` coverage (closing keywords vs sidebar links). Unverified.
+- `closedByPullRequestsReferences` does not see every PR (section 5). Sidebar links are not tested.
 - Closed-then-reopened issues are not re-watched (unverified how common).
 - `locked` and `is_archived` are stored per snapshot from 2026-12-26. Older anchors have `NULL` and are not filtered on them.
 - Snapshots from before M3 lack `merged_pr_count`, and `linked_pr_count` may differ (B4, unverified). `open_pr_count` is computed the same way throughout; closed PRs filling the `first: 5` slots could hide an open one. Use `issue_pull_requests` for PR features.

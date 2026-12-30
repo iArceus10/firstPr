@@ -2,7 +2,7 @@
 
 Each entry: decision, then why. Unverified claims are marked **(unverified)**. Add new decisions at the bottom of their section with the milestone tag.
 
-Last updated: 2026-12-28 (mid-M3). Entries tagged (M3) were added in M3 chat 1, (M3b) in chat 2, (M3c) in chat 3, (M3d) in chat 4, (M3e) in chat 5.
+Last updated: 2026-12-30 (mid-M3). Entries tagged (M3) were added in M3 chat 1, (M3b) in chat 2, (M3c) in chat 3, (M3d) in chat 4, (M3e) in chat 5, (M3f) in chat 6.
 
 ## 1. Product and architecture
 - **Rank by P(merged PR) = P(available) × P(merged) × P(solvable).** Each factor maps to one model, so the design follows from the math (M0).
@@ -88,6 +88,7 @@ Last updated: 2026-12-28 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 - **Vanished issues (M3).** 3 stored issues return `NOT_FOUND`. Deleted or transferred is **(unverified)**. Counted, not labeled.
 - **First outcomes (M3).** 23 closed issues: 16 closed with a merged PR, 5 `COMPLETED` with no merged PR, 2 `NOT_PLANNED`. They closed within days of our anchors and are not labels yet.
 - **Volume check (M3).** Good-first-issue open issues created in the last 3, 14 and 60 days: 6,831, 27,231, 69,247. Our earlier guess of about 1.6 new issues per day was wrong; our database is a tiny slice.
+- **`closedByPullRequestsReferences` misses PRs (M3f).** Checked by hand, 4 cases: a mention without a closing keyword is not linked (3), and `Closes #21 #23 #27 #29` linked only #21 (1). This qualifies "use it, not `timelineItems`" above: it is not complete.
 
 ## 5. Filtering (M2)
 - **Hard-reject only certain cases:** not `OPEN`, repo archived, locked, or the **latest** snapshot shows an open linked PR. "Latest", not "ever seen", because PRs close.
@@ -125,6 +126,10 @@ Last updated: 2026-12-28 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 - **`author_is_repo_owner` skipped (M3e).** It disagrees with `author_association = 'OWNER'` on only 18 issues (cause unverified).
 - **Body features (M3e):** `body_length`, `checkbox_count`, `file_path_count` (needs a `/` and a known extension, so `Node.js` does not count). Latest text with `observed_at <= t`, else the earliest.
 - **Repo features (M3e):** `primary_language` from `repos` (accepted leak), `stars` and `days_since_push` from the anchor snapshot, `NULL` when not recorded.
+- **Sanity set design (M3f).** W = 7 because no 30-day labels exist yet. One row per issue (earliest mature anchor), 25 per automatic class, max 2 per repo per class, ordered by `md5`, frozen in a table, labeled blind. The sheet is sorted by a salted hash so order does not reveal the class. Agreement is reported per class, then weighted, because the sample is forced 50/50.
+- **Blind results are reported as blind (M3f).** 47/49. Both disagreements proved to be time zone errors by the labeler; the correction is listed separately and the CSV is unchanged.
+- **Claimed-at-t issues are not hard-rejected (M3f).** 7 of 24 sampled `ghost = 0` rows looked claimed. Old assignments can be taken over, and `assignee_count` is already a feature. Documented as noise.
+- **The PR coverage gap is not fixed yet (M3f).** Counting every mention would include passing references and partial work, and needs more API cost. Measure it on a sample before changing the label.
 
 ## 7. Process
 - **Typed by hand, small steps, predict then run, break on purpose.** Understanding over speed.
@@ -165,3 +170,4 @@ Last updated: 2026-12-28 (mid-M3). Entries tagged (M3) were added in M3 chat 1, 
 - **NOT_FOUND ids grew from 3 to 42 (M3c, M3d),** cause unverified.
 - **Body text leak exposure (M3e):** 15,344 of 19,217 anchors read text stored after t. Share actually changed is unverified.
 - **Missing `stars` / push age tracks time (M3e),** a possible train/test mismatch (unverified).
+- **PR coverage gap (M3f, B26).** Unlinked PRs are invisible to labels, the open-PR rule and PR features. Size unmeasured.
